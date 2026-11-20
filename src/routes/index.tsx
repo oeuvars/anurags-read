@@ -20,7 +20,7 @@ import type { ListSearch, PostSummary } from '../posts/types'
 import { useListRows } from '../reading-list/use-list-rows'
 import { useListSearch } from '../reading-list/use-list-search'
 import { usePagedRows } from '../reading-list/use-paged-rows'
-import { loadReadMarks, readMarks, toggleRead } from '../reader/storage'
+import { isRead, loadReadMarks, toggleRead } from '../reader/storage'
 
 export const Route = createFileRoute('/')({
   // The SearchSchemaInput input type makes every param optional on links to "/"; values are still unchecked URL input.
@@ -209,7 +209,7 @@ function ReadingList() {
 /** One row in the by-blog view: score, title, year. The title's link covers the whole row. */
 function IndexRow(props: { post: PostSummary }) {
   return (
-    <TableRow class="relative hover:text-signal" classList={{ 'text-muted': !!readMarks()[props.post.id] }}>
+    <TableRow class="relative hover:text-signal" classList={{ 'text-muted': isRead(props.post.id) }}>
       <TableCell
         class="w-9 pr-2.5 font-semibold tabular-nums"
         classList={{ 'text-signal': props.post.verdict === 'Must read' }}
@@ -232,14 +232,13 @@ function IndexRow(props: { post: PostSummary }) {
 
 function PostRow(props: { post: PostSummary }) {
   const [summaryOpen, setSummaryOpen] = createSignal(false)
-  const isRead = () => !!readMarks()[props.post.id]
 
   return (
     <Grid
       as="li"
       colsLg={4}
       data-verdict={props.post.verdict}
-      data-read={isRead() || undefined}
+      data-read={isRead(props.post.id) || undefined}
       class="grid-cols-[4.5rem_minmax(0,1fr)] gap-x-6 border-t border-line py-4"
     >
       <Typography class="font-semibold" numeric>
@@ -252,7 +251,7 @@ function PostRow(props: { post: PostSummary }) {
             to="/posts/$postId"
             params={{ postId: props.post.id }}
             class="hover:text-signal"
-            classList={{ 'text-muted': isRead() }}
+            classList={{ 'text-muted': isRead(props.post.id) }}
           >
             {props.post.title}
           </Link>
@@ -273,8 +272,8 @@ function PostRow(props: { post: PostSummary }) {
               {summaryOpen() ? 'Hide summary' : 'Summarize'}
             </Collapsible.Trigger>
           </Show>
-          <Toggle variant="underline" pressed={isRead()} onChange={() => toggleRead(props.post.id)}>
-            {isRead() ? 'Read' : 'Mark as read'}
+          <Toggle variant="underline" pressed={isRead(props.post.id)} onChange={() => toggleRead(props.post.id)}>
+            {isRead(props.post.id) ? 'Read' : 'Mark as read'}
           </Toggle>
         </Stack>
         <Collapsible.Content as="ul" class="enter mt-3 max-w-[66ch] border-b border-line">

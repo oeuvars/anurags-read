@@ -2,7 +2,7 @@ import { createMemo } from 'solid-js'
 import type { Accessor } from 'solid-js'
 import { MUST_READ_MIN } from '../posts/constants'
 import type { ListSearch, PostSummary } from '../posts/types'
-import { readMarks } from '../reader/storage'
+import { isRead } from '../reader/storage'
 
 /** The posts that pass the filters, sorted, and the same rows grouped by blog. */
 export const useListRows = ({ posts, search }: { posts: Accessor<PostSummary[]>; search: Accessor<ListSearch> }) => {
@@ -11,13 +11,12 @@ export const useListRows = ({ posts, search }: { posts: Accessor<PostSummary[]>;
   const rows = createMemo(() => {
     const { blogs, min, sort, q, hideRead } = search()
     const needle = q.trim().toLowerCase()
-    const read = readMarks()
     return posts()
       .filter(
         (p) =>
           (!blogs.length || blogs.includes(p.company)) &&
           p.score >= min &&
-          !(hideRead && read[p.id]) &&
+          !(hideRead && isRead(p.id)) &&
           (!needle ||
             [p.title, p.why, p.company, ...p.topics, ...p.summary].join(' ').toLowerCase().includes(needle)),
       )

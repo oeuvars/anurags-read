@@ -18,11 +18,11 @@ const save = ({ key, value }: { key: string; value: unknown }) => {
   } catch {}
 }
 
-// Starts empty so server and client render the same markup; `loadReadMarks` fills it after hydration.
-// The setter stays private so every write goes through toggleRead or loadReadMarks.
+// A signal so rows re-render when a post is marked. It starts empty so server and client render the same markup;
+// `loadReadMarks` fills it after hydration, and every write goes through it or toggleRead, which also save.
 const [marks, setMarks] = createSignal<Record<string, true>>({})
 
-export const readMarks = () => marks()
+export const isRead = (id: string) => !!marks()[id]
 
 export const loadReadMarks = () => setMarks(load({ key: STORAGE_KEYS.read, fallback: {} }))
 
