@@ -71,21 +71,24 @@ const Marks = (props: { items: string[] }) => (
   </ul>
 )
 
+const jumpTo = (id: string) =>
+  document.getElementById(id)?.scrollIntoView({
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    block: 'start',
+  })
+
+/** A breakdown section, or nothing when it has no content to show. */
+const section = ({ id, title, show, body, subs = [] }: Omit<ArticleSection, 'subs'> & { show: number; subs?: Heading[] }) =>
+  show ? [{ id, title, subs, body }] : []
+
 const sectionsFor = (post: Post): ArticleSection[] => {
   const { deep, brief } = post
-  const section = (id: string, title: string, show: number, body: () => JSX.Element, subs: Heading[] = []) =>
-    show ? [{ id, title, subs, body }] : []
-
   if (deep?.architecture.length) {
     const mechanisms = deep.mechanisms.map((m, i) => ({ ...m, id: `s-mech-${i}`, title: m.name }))
     return [
-      ...section('s-context', 'Context', deep.context.length, () => <Prose sentences={deep.context} />),
-      ...section('s-arch', 'Architecture', 1, () => <Prose sentences={deep.architecture} />),
-      ...section(
-        's-mech',
-        'How it works',
-        mechanisms.length,
-        () => (
+      ...section({ id: 's-context', title: 'Context', show: deep.context.length, body: () => <Prose sentences={deep.context} /> }),
+      ...section({ id: 's-arch', title: 'Architecture', show: 1, body: () => <Prose sentences={deep.architecture} /> }),
+      ...section({ id: 's-mech', title: 'How it works', show: mechanisms.length, body: () => (
           <For each={mechanisms}>
             {(m, i) => (
               <Stack as="article" id={m.id} class="scroll-mt-20">
@@ -103,10 +106,8 @@ const sectionsFor = (post: Post): ArticleSection[] => {
               </Stack>
             )}
           </For>
-        ),
-        mechanisms,
-      ),
-      ...section('s-dec', 'Design decisions', deep.decisions.length, () => (
+        ), subs: mechanisms }),
+      ...section({ id: 's-dec', title: 'Design decisions', show: deep.decisions.length, body: () => (
         // One body per decision: a rule above each, the rows inside it unruled.
         <Table class="leading-[1.45]">
           <For each={deep.decisions}>
@@ -132,11 +133,11 @@ const sectionsFor = (post: Post): ArticleSection[] => {
             )}
           </For>
         </Table>
-      )),
-      ...section('s-num', 'Key numbers', deep.numbers.length, () => <Marks items={deep.numbers} />),
-      ...section('s-fail', 'Failures and limits', deep.failures.length, () => <Marks items={deep.failures} />),
-      ...section('s-les', 'Lessons you can use', deep.lessons.length, () => <Marks items={deep.lessons} />),
-      ...section('s-glo', 'Glossary', deep.glossary.length, () => (
+      ) }),
+      ...section({ id: 's-num', title: 'Key numbers', show: deep.numbers.length, body: () => <Marks items={deep.numbers} /> }),
+      ...section({ id: 's-fail', title: 'Failures and limits', show: deep.failures.length, body: () => <Marks items={deep.failures} /> }),
+      ...section({ id: 's-les', title: 'Lessons you can use', show: deep.lessons.length, body: () => <Marks items={deep.lessons} /> }),
+      ...section({ id: 's-glo', title: 'Glossary', show: deep.glossary.length, body: () => (
         <Table class="border-b-0">
           <TableBody>
             <For each={deep.glossary}>
@@ -151,21 +152,21 @@ const sectionsFor = (post: Post): ArticleSection[] => {
             </For>
           </TableBody>
         </Table>
-      )),
+      ) }),
     ]
   }
 
   if (brief?.approach.length) {
     return [
-      ...section('s-context', 'The problem', brief.problem.length, () => <Prose sentences={brief.problem} />),
-      ...section('s-arch', 'What they built', 1, () => <Prose sentences={brief.approach} />),
-      ...section('s-num', 'Key numbers', brief.numbers.length, () => <Marks items={brief.numbers} />),
-      ...section('s-fail', 'Trade-offs and failures', brief.tradeoffs.length, () => <Marks items={brief.tradeoffs} />),
-      ...section('s-les', 'Lessons you can use', brief.lessons.length, () => <Marks items={brief.lessons} />),
+      ...section({ id: 's-context', title: 'The problem', show: brief.problem.length, body: () => <Prose sentences={brief.problem} /> }),
+      ...section({ id: 's-arch', title: 'What they built', show: 1, body: () => <Prose sentences={brief.approach} /> }),
+      ...section({ id: 's-num', title: 'Key numbers', show: brief.numbers.length, body: () => <Marks items={brief.numbers} /> }),
+      ...section({ id: 's-fail', title: 'Trade-offs and failures', show: brief.tradeoffs.length, body: () => <Marks items={brief.tradeoffs} /> }),
+      ...section({ id: 's-les', title: 'Lessons you can use', show: brief.lessons.length, body: () => <Marks items={brief.lessons} /> }),
     ]
   }
 
-  return section('s-sum', 'Summary', post.summary.length, () => <Marks items={post.summary} />)
+  return section({ id: 's-sum', title: 'Summary', show: post.summary.length, body: () => <Marks items={post.summary} /> })
 }
 
 function Article() {
@@ -183,15 +184,10 @@ function Article() {
 
   // Going back keeps the list's filters and scroll position; a direct visit has no list to return to.
   const goBack = () => (canGoBack() ? router.history.back() : navigate({ to: '/' }))
+  const onKey = (e: KeyboardEvent) => e.key === 'Escape' && goBack()
 
   const blocks = () => Array.from(body?.querySelectorAll<HTMLElement>('[data-block]') ?? [])
   const readingLine = () => Math.max(0, topBar?.getBoundingClientRect().bottom ?? 0)
-
-  const jumpTo = (id: string) =>
-    document.getElementById(id)?.scrollIntoView({
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      block: 'start',
-    })
 
   createEffect(
     on(
@@ -224,7 +220,6 @@ function Article() {
           saveTimer = setTimeout(save, READER_CONFIG.savePositionDebounceMs)
         }
         const onHide = () => document.visibilityState === 'hidden' && save()
-        const onKey = (e: KeyboardEvent) => e.key === 'Escape' && goBack()
         const onUserMove = () => (userMoved = true)
 
         addEventListener('scroll', onScroll, { passive: true })

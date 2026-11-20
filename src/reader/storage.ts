@@ -38,7 +38,7 @@ export const loadPosition = (id: string): ReadingPosition | undefined =>
 export const savePosition = ({ id, position }: { id: string; position: ReadingPosition }) => {
   const saved = load<Record<string, ReadingPosition>>({ key: STORAGE_KEYS.positions, fallback: {} })
   const kept = Object.entries({ ...saved, [id]: position })
-    .sort(([, a], [, b]) => b.t - a.t)
+    .toSorted(([, a], [, b]) => b.t - a.t)
     .slice(0, READER_CONFIG.maxSavedPositions)
   save({ key: STORAGE_KEYS.positions, value: Object.fromEntries(kept) })
 }

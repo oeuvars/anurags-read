@@ -6,7 +6,8 @@
     "dev": "vite dev --port 3000",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "cf deploy"
+    "deploy": "cf deploy",
+    "lint": "oxlint --deny-warnings"
   },
   "dependencies": {
     "@kobalte/core": "0.13.11",
@@ -26,6 +27,7 @@
     "@tanstack/devtools-vite": "0.8.7",
     "@types/bun": "1.3.3",
     "cf": "^1.0.0-rc.2",
+    "oxlint": "^1.94.0",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
     "vite-plugin-solid": "^2.11.12"

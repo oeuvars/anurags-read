@@ -5,6 +5,7 @@ A reading list of engineering blog posts, scored 0 to 10, with a deep breakdown 
 ```bash
 bun install
 bun run dev
+bun run lint   # oxlint, config in .oxlintrc.json
 ```
 
 ## Layout

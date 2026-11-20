@@ -61,7 +61,7 @@ function ReadingList() {
           (!needle ||
             [p.title, p.why, p.company, ...p.topics, ...p.summary].join(' ').toLowerCase().includes(needle)),
       )
-      .sort((a, b) =>
+      .toSorted((a, b) =>
         sort === 'date'
           ? b.published.localeCompare(a.published) || b.score - a.score
           : b.score - a.score || b.published.localeCompare(a.published),
@@ -84,11 +84,6 @@ function ReadingList() {
   createEffect(on(filterKey, () => setLimit(LIST_CONFIG.pageSize), { defer: true }))
   const shown = createMemo(() => rows().slice(0, limit()))
   const loadMore = () => setLimit((n) => Math.min(rows().length, n + LIST_CONFIG.pageSize))
-
-  const toggleBlog = (company: string) => {
-    const { blogs } = search()
-    update({ blogs: blogs.includes(company) ? blogs.filter((b) => b !== company) : [...blogs, company] })
-  }
 
   const scrollToList = () =>
     listHeading?.scrollIntoView({
@@ -128,21 +123,23 @@ function ReadingList() {
             </Button>{' '}
             across {SOURCES.length} engineering blogs:
           </h1>{' '}
-          <span role="group" aria-label="Blogs">
+          <ToggleGroup
+            as="span"
+            multiple
+            aria-label="Blogs"
+            value={search().blogs}
+            onChange={(blogs) => update({ blogs })}
+            class="inline"
+          >
             <For each={SOURCES}>
               {(source, i) => (
                 <>
-                  <Toggle
-                    pressed={search().blogs.includes(source.company)}
-                    onChange={() => toggleBlog(source.company)}
-                  >
-                    {source.company}
-                  </Toggle>
+                  <ToggleGroupItem value={source.company}>{source.company}</ToggleGroupItem>
                   {i() < SOURCES.length - 1 ? ', ' : '.'}
                 </>
               )}
             </For>
-          </span>
+          </ToggleGroup>
         </Typography>
 
         <Stack as="section" aria-label="Filters" gap="1.5" class="text-sm md:items-end md:text-right lg:col-start-4">

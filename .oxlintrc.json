@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "jsx-a11y"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "ignorePatterns": ["src/routeTree.gen.ts", "design/**", ".output/**", "dist/**"],
+  "overrides": [
+    {
+      // Solid's compiler assigns `let el; <div ref={el} />` variables, which the rule can't see.
+      "files": ["src/**/*.tsx"],
+      "rules": { "no-unassigned-vars": "off" }
+    }
+  ]
+}
