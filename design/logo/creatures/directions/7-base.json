@@ -1,0 +1,189 @@
+{
+ "name": "Anurag's Read",
+ "title": "Ink owl",
+ "idea": "The square owl in bled ink, eyes turned down to its page, a red bookmark ribbon hanging out of it like a book.",
+ "grid": 48,
+ "mark": [
+  {
+   "shape": "rect",
+   "x": 5,
+   "y": 5,
+   "w": 38,
+   "h": 33
+  },
+  {
+   "op": "cut",
+   "shape": "polygon",
+   "points": [
+    [
+     16,
+     5
+    ],
+    [
+     32,
+     5
+    ],
+    [
+     24,
+     13
+    ]
+   ]
+  },
+  {
+   "op": "cut",
+   "shape": "circle",
+   "cx": 15,
+   "cy": 20,
+   "r": 6.8
+  },
+  {
+   "op": "cut",
+   "shape": "circle",
+   "cx": 33.5,
+   "cy": 20.5,
+   "r": 6.3
+  },
+  {
+   "shape": "circle",
+   "cx": 16,
+   "cy": 21,
+   "r": 2.6
+  },
+  {
+   "shape": "circle",
+   "cx": 34.2,
+   "cy": 21.3,
+   "r": 2.4
+  },
+  {
+   "op": "cut",
+   "shape": "polygon",
+   "points": [
+    [
+     20.5,
+     25
+    ],
+    [
+     27.5,
+     25
+    ],
+    [
+     24,
+     31.5
+    ]
+   ]
+  },
+  {
+   "op": "cut",
+   "shape": "rect",
+   "x": 5,
+   "y": 34,
+   "w": 8,
+   "h": 4
+  },
+  {
+   "op": "cut",
+   "shape": "rect",
+   "x": 35,
+   "y": 34,
+   "w": 8,
+   "h": 4
+  }
+ ],
+ "melt": {
+  "seed": 11,
+  "warp": 1.3,
+  "bleed": 0.5,
+  "grain": 0.25,
+  "drips": [
+   [
+    8,
+    34,
+    6,
+    2.4,
+    "ink"
+   ],
+   [
+    15.5,
+    38,
+    3,
+    2.6,
+    "ink"
+   ],
+   [
+    31,
+    38,
+    6.5,
+    2.2,
+    "ink"
+   ],
+   [
+    38.5,
+    34,
+    3.5,
+    2,
+    "ink"
+   ],
+   [
+    43,
+    22,
+    2.5,
+    1.8,
+    "ink"
+   ]
+  ]
+ },
+ "after": [
+  {
+   "op": "cut",
+   "shape": "rect",
+   "x": 20.5,
+   "y": 33,
+   "w": 7,
+   "h": 15
+  },
+  {
+   "shape": "polygon",
+   "points": [
+    [
+     21.5,
+     34
+    ],
+    [
+     26.5,
+     34
+    ],
+    [
+     26.5,
+     47
+    ],
+    [
+     24,
+     43.5
+    ],
+    [
+     21.5,
+     47
+    ]
+   ],
+   "colour": "accent"
+  }
+ ],
+ "wordmark": {
+  "text": "Anurag’s Read",
+  "font": "Young Serif",
+  "weight": 400,
+  "tracking": 0
+ },
+ "palette": {
+  "ink": "#161413",
+  "paper": "#fdfbfb",
+  "accent": "#e31e0d",
+  "neutral": "#8a8482",
+  "tint": "#efeceb"
+ },
+ "lockup": {
+  "mark_scale": 1.8,
+  "gap": 0.6
+ }
+}

@@ -1,4 +1,5 @@
-**/book/pages/
-**/book/fonts/
-**/book/index.html
-**/book/pages.json
+**/*book/pages/
+**/*book/fonts/
+**/*book/index.html
+**/*book/pages.json
+__pycache__/
