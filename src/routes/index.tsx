@@ -179,7 +179,8 @@ function ReadingList() {
               min="0"
               max="10"
               step="0.5"
-              class="w-24 accent-signal"
+              class="range w-28"
+              style={{ '--fill': `${search().min * 10}%` }}
               value={search().min}
               onInput={(e) => update({ min: Number(e.currentTarget.value) })}
             />

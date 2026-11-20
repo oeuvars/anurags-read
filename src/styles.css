@@ -171,6 +171,95 @@
     }
   }
 
+  /* Min score slider: a 2px rule like the page's hairlines, ink up to the value, a small ink thumb.
+     Red stays reserved for must-read scores; it only appears here as the focus ring. */
+  .range {
+    --fill: 0%;
+    appearance: none;
+    height: 20px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .range::-webkit-slider-runnable-track {
+    height: 2px;
+    border-radius: 1px;
+    background: linear-gradient(to right, var(--ink) var(--fill), var(--line) var(--fill));
+  }
+  .range::-moz-range-track {
+    height: 2px;
+    border-radius: 1px;
+    background: var(--line);
+  }
+  .range::-moz-range-progress {
+    height: 2px;
+    border-radius: 1px;
+    background: var(--ink);
+  }
+  .range::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -6px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ink);
+    box-shadow: 0 0 0 3px var(--paper);
+    transition: transform 160ms var(--ease-snap);
+  }
+  .range::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ink);
+    box-shadow: 0 0 0 3px var(--paper);
+    transition: transform 160ms var(--ease-snap);
+  }
+  .range:active::-webkit-slider-thumb {
+    transform: scale(1.15);
+  }
+  .range:active::-moz-range-thumb {
+    transform: scale(1.15);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .range:hover::-webkit-slider-thumb {
+      transform: scale(1.15);
+    }
+    .range:hover::-moz-range-thumb {
+      transform: scale(1.15);
+    }
+  }
+  .range:focus-visible {
+    outline: none;
+  }
+  .range:focus-visible::-webkit-slider-thumb {
+    box-shadow:
+      0 0 0 3px var(--paper),
+      0 0 0 5px var(--signal);
+  }
+  .range:focus-visible::-moz-range-thumb {
+    box-shadow:
+      0 0 0 3px var(--paper),
+      0 0 0 5px var(--signal);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* Vendor pseudo-elements sit in separate rules: one unknown selector voids a whole list. */
+    .range::-webkit-slider-thumb {
+      transition: none;
+    }
+    .range::-moz-range-thumb {
+      transition: none;
+    }
+    .range:hover::-webkit-slider-thumb,
+    .range:active::-webkit-slider-thumb {
+      transform: none;
+    }
+    .range:hover::-moz-range-thumb,
+    .range:active::-moz-range-thumb {
+      transform: none;
+    }
+  }
+
   /* The article sheet sits on ruled paper, like the Swiss Design Awards open-call panel. */
   .ruled {
     background-image: repeating-linear-gradient(
