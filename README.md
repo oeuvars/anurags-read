@@ -24,7 +24,7 @@ List filters live in the URL (`/?blogs=["Netflix"]&min=8.5&sort=date`), so the b
 
 ## Data
 
-The daily task in `pipeline/daily-task-prompt.md` still writes posts to the artifact database at https://claude.ai/artifact/MFvqd3gxfkeujswPEkvtXe. That database is only reachable from inside claude.ai, so this app reads a copy. To refresh the copy, export the `posts` collection from a Claude session with ArtifactData (`list`, `query.limit` 1000, `out_dir`, paging with `query.cursor`), then run:
+The daily task in `pipeline/daily-task-prompt.md` still writes posts to the artifact database at https://claude.ai/artifact/MFvqd3gxfkeujswPEkvtXe. That database is only reachable from inside claude.ai, so this app reads a copy. A local scheduled task refreshes the copy every day at 10:00 IST and commits it, following `pipeline/sync-posts-prompt.md`. To refresh it by hand, export the `posts` collection from a Claude session with ArtifactData (`list`, `query.limit` 1000, `out_dir`, paging with `query.cursor`), then run:
 
 ```bash
 python3 pipeline/scripts/export_posts.py <out_dir>/posts data/posts.json
