@@ -12,7 +12,8 @@
   --paper: oklch(99.4% 0.005 29);
   --ink: oklch(17% 0.006 29);
   --muted: oklch(55% 0.008 29);
-  --line: oklch(91.5% 0.006 29);
+  /* Rules are the ink at low alpha, so they sit back on the paper rather than drawing a solid grey line. */
+  --line: color-mix(in oklch, var(--ink) 6%, transparent);
   --signal: #e31e0d;
   /* Strong ease-out: movement starts at once and settles softly. */
   --ease-snap: cubic-bezier(0.23, 1, 0.32, 1);
@@ -24,7 +25,7 @@
     --paper: oklch(18.5% 0.005 29);
     --ink: oklch(95.5% 0.005 29);
     --muted: oklch(66% 0.008 29);
-    --line: oklch(30% 0.006 29);
+    --line: color-mix(in oklch, var(--ink) 10%, transparent);
     --signal: #ff4d3d;
     color-scheme: dark;
   }
