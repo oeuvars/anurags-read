@@ -1,0 +1,12 @@
+import { defineConfig } from 'cf/config'
+
+export default defineConfig({
+  worker: {
+    name: 'anurags-read',
+    entrypoint: '@tanstack/solid-start/server-entry',
+    compatibilityDate: '2026-11-01',
+    // TanStack Start keeps per-request state in node:async_hooks.
+    compatibilityFlags: ['nodejs_compat'],
+    observability: { enabled: true },
+  },
+})
