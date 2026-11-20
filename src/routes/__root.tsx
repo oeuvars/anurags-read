@@ -22,7 +22,7 @@ export const Route = createRootRouteWithContext()({
       { rel: 'stylesheet', href: styleCss },
       // Files in public/: the .ico for browsers without SVG icons, the SVG (dark-mode aware) for the rest.
       { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
-      { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+      { rel: 'icon', type: 'image/svg+xml', href: '/owl-mark.svg' },
       { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
     ],
   }),

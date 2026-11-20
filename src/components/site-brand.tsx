@@ -2,11 +2,14 @@ import { Link } from '@tanstack/solid-router'
 import { Stack } from './ui/stack'
 import { Typography } from './ui/typography'
 
-/** The site name with its red dot, linking home. */
+/**
+ * The lockup: the ink owl beside the name, linking home. The owl is public/owl-mark.svg, also the favicon; it switches
+ * to paper ink in dark mode on its own.
+ */
 export const SiteBrand = () => (
   <Link to="/" class="w-fit">
-    <Stack as="span" direction="row" align="center" gap="2.5">
-      <span aria-hidden="true" class="size-5.5 shrink-0 rounded-full bg-signal" />
+    <Stack as="span" direction="row" align="center" gap="3">
+      <img src="/owl-mark.svg" alt="" width="36" height="36" class="size-9 shrink-0" />
       <Typography as="span" variant="brand">
         Anurag’s Read
       </Typography>
