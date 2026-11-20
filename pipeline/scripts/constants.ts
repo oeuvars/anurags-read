@@ -9,13 +9,3 @@ export const NARRATION_CONFIG = {
   outPath: 'data/narrations.json',
   rulesPath: 'pipeline/narration-rules.md',
 } as const
-
-export const SPEECH_CONFIG = {
-  // Cockney Rob, from the ElevenLabs Voice Library. Library voices need a paid plan over the API.
-  voiceId: 'DvdJb9CBTXWgzG2wVTqs',
-  modelId: 'eleven_v4',
-  outputFormat: 'mp3_44100_64',
-  // Free allows 2 concurrent requests; paid plans allow 3 or more.
-  concurrency: 2,
-  outDir: 'data/audio',
-} as const
