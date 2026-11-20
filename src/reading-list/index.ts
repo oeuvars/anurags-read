@@ -1,4 +1,4 @@
-import { MUST_READ_MIN } from '../posts/constants'
+import { LIST_DEFAULTS, MUST_READ_MIN, SORT_OPTIONS, SOURCES } from '../posts/constants'
 import type { ListSearch, PostSummary } from '../posts/types'
 import { reader } from '../reader'
 import type { ReadMarks } from '../reader/read-marks'
@@ -9,6 +9,19 @@ export class ReadingList {
 
   constructor({ marks }: { marks: ReadMarks }) {
     this.#marks = marks
+  }
+
+  /** The list's filters from unchecked URL input: unknown blogs, out-of-range scores and unknown sorts fall back to defaults. */
+  parseSearch(search: Partial<ListSearch>): ListSearch {
+    return {
+      blogs: Array.isArray(search.blogs)
+        ? search.blogs.filter((b) => SOURCES.some((s) => s.company === b))
+        : LIST_DEFAULTS.blogs,
+      min: typeof search.min === 'number' && search.min >= 0 && search.min <= 10 ? search.min : LIST_DEFAULTS.min,
+      sort: SORT_OPTIONS.find((s) => s.sort === search.sort)?.sort ?? LIST_DEFAULTS.sort,
+      q: typeof search.q === 'string' ? search.q : LIST_DEFAULTS.q,
+      hideRead: search.hideRead === true,
+    }
   }
 
   countMustReads(posts: PostSummary[]) {

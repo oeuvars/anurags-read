@@ -1,141 +1,65 @@
-import { Link, createFileRoute, stripSearchParams } from '@tanstack/solid-router'
+import { createFileRoute, stripSearchParams } from '@tanstack/solid-router'
 import type { SearchSchemaInput } from '@tanstack/solid-router'
-import { Collapsible } from '@kobalte/core/collapsible'
-import { For, Show, createSignal, onMount, untrack } from 'solid-js'
+import { For, Show, onMount } from 'solid-js'
+import { SiteBrand } from '../components/site-brand'
 import { SiteFooter } from '../components/site-footer'
-import { Button, buttonVariants } from '../components/ui/button'
 import { Grid } from '../components/ui/grid'
-import { Slider, SliderFill, SliderLabel, SliderThumb, SliderTrack, SliderValueLabel } from '../components/ui/slider'
 import { Stack } from '../components/ui/stack'
-import { Table, TableBody, TableCell, TableRow } from '../components/ui/table'
-import { TextField, TextFieldInput, TextFieldLabel } from '../components/ui/text-field'
-import { Toggle } from '../components/ui/toggle'
-import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group'
 import { Typography } from '../components/ui/typography'
 import { scrollToStart } from '../lib/scroll'
-import { LIST_CONFIG, LIST_DEFAULTS, MUST_READ_MIN, SORT_OPTIONS, SOURCES } from '../posts/constants'
-import { formatDate, formatScore, formatYear } from '../posts/format'
+import { LIST_DEFAULTS, MUST_READ_MIN } from '../posts/constants'
 import { getPosts } from '../posts/server'
-import type { ListSearch, PostSummary } from '../posts/types'
+import type { ListSearch } from '../posts/types'
+import { reader } from '../reader'
+import { readingList } from '../reading-list'
+import { BlogIndex } from '../reading-list/components/blog-index'
+import { ListFilters } from '../reading-list/components/list-filters'
+import { ListHeadline } from '../reading-list/components/list-headline'
+import { ListPager } from '../reading-list/components/list-pager'
+import { PostRow } from '../reading-list/components/post-row'
 import { useListRows } from '../reading-list/use-list-rows'
 import { useListSearch } from '../reading-list/use-list-search'
 import { usePagedRows } from '../reading-list/use-paged-rows'
-import { reader } from '../reader'
 
 export const Route = createFileRoute('/')({
   // The SearchSchemaInput input type makes every param optional on links to "/"; values are still unchecked URL input.
-  validateSearch: (search: Partial<ListSearch> & SearchSchemaInput): ListSearch => ({
-    blogs: Array.isArray(search.blogs)
-      ? search.blogs.filter((b) => SOURCES.some((s) => s.company === b))
-      : LIST_DEFAULTS.blogs,
-    min:
-      typeof search.min === 'number' && search.min >= 0 && search.min <= 10 ? search.min : LIST_DEFAULTS.min,
-    sort: SORT_OPTIONS.find((s) => s.sort === search.sort)?.sort ?? LIST_DEFAULTS.sort,
-    q: typeof search.q === 'string' ? search.q : LIST_DEFAULTS.q,
-    hideRead: search.hideRead === true,
-  }),
+  validateSearch: (search: Partial<ListSearch> & SearchSchemaInput) => readingList.parseSearch(search),
   search: { middlewares: [stripSearchParams(LIST_DEFAULTS)] },
   loader: () => getPosts(),
-  component: ReadingList,
+  component: ReadingListPage,
 })
 
-function ReadingList() {
+function ReadingListPage() {
   const posts = Route.useLoaderData()
   const { search, update, setQuery } = useListSearch()
   const { mustReads, rows, groups } = useListRows({ posts, search })
   const { shown, loadMore, sentinelRef } = usePagedRows({ rows, search })
   let listHeading: HTMLHeadingElement | undefined
-  const scrollToList = () => scrollToStart(listHeading)
+
+  // Jumps that change what the list shows also scroll it into view.
+  const showInList = (patch: Partial<ListSearch>) => update(patch).then(() => scrollToStart(listHeading))
 
   onMount(() => reader.marks.load())
 
   return (
     <Stack class="mx-auto max-w-340 px-4 pt-5.5 sm:px-6">
       <Grid as="header" colsMd={2} colsLg={4} class="items-start gap-x-6 gap-y-5">
-        <Link to="/" class="w-fit">
-          <Stack as="span" direction="row" align="center" gap="2.5">
-            <span aria-hidden="true" class="size-5.5 shrink-0 rounded-full bg-signal" />
-            <Typography as="span" variant="brand">
-              Anurag’s Read
-            </Typography>
-          </Stack>
-        </Link>
-
-        <Typography as="div" variant="headline" tone="muted" class="md:order-last md:col-span-2 lg:order-0">
-          <h1 class="inline">
-            <Button variant="plain" onClick={() => update({ min: MUST_READ_MIN, sort: 'score' }).then(scrollToList)}>
-              {mustReads()} must-reads
-            </Button>{' '}
-            across {SOURCES.length} engineering blogs:
-          </h1>{' '}
-          <ToggleGroup
-            as="span"
-            multiple
-            aria-label="Blogs"
-            value={search().blogs}
-            onChange={(blogs) => update({ blogs })}
-            class="inline"
-          >
-            <For each={SOURCES}>
-              {(source, i) => (
-                <>
-                  <ToggleGroupItem value={source.company}>{source.company}</ToggleGroupItem>
-                  {i() < SOURCES.length - 1 ? ', ' : '.'}
-                </>
-              )}
-            </For>
-          </ToggleGroup>
-        </Typography>
-
-        <Stack as="section" aria-label="Filters" gap="1.5" class="text-sm md:items-end md:text-right lg:col-start-4">
-          <TextField
-            class="w-full md:max-w-60"
-            defaultValue={untrack(() => search().q)}
-            onChange={setQuery}
-          >
-            <TextFieldLabel class="sr-only">Search posts</TextFieldLabel>
-            <TextFieldInput type="search" placeholder="Search" class="md:text-right" />
-          </TextField>
-          <ToggleGroup
-            aria-label="Sort"
-            value={search().sort}
-            // A sort is always picked: pressing the current one again keeps it.
-            onChange={(sort) => {
-              const option = SORT_OPTIONS.find((o) => o.sort === sort)
-              if (option) update({ sort: option.sort })
-            }}
-            class="flex-wrap gap-x-3 gap-y-1.5 md:flex-col md:items-end"
-          >
-            <For each={SORT_OPTIONS}>{(option) => <ToggleGroupItem value={option.sort}>{option.label}</ToggleGroupItem>}</For>
-          </ToggleGroup>
-          <Slider
-            minValue={0}
-            maxValue={10}
-            step={0.5}
-            value={[search().min]}
-            onChange={([min]) => min !== undefined && update({ min })}
-            getValueLabel={({ values }) => formatScore(values[0] ?? 0)}
-            class="gap-2"
-          >
-            <SliderLabel>Min score</SliderLabel>
-            <SliderTrack class="w-28">
-              <SliderFill />
-              <SliderThumb />
-            </SliderTrack>
-            <SliderValueLabel class="w-7" />
-          </Slider>
-          <Toggle pressed={search().hideRead} onChange={(hideRead) => update({ hideRead })}>
-            Hide read
-          </Toggle>
-          <Show when={search().blogs.length}>
-            <Button onClick={() => update({ blogs: [] })}>All blogs</Button>
-          </Show>
-          <Show when={posts().length}>
-            <Typography tone="muted" numeric>
-              {rows().length} of {posts().length} posts
-            </Typography>
-          </Show>
-        </Stack>
+        <SiteBrand />
+        <ListHeadline
+          class="md:order-last md:col-span-2 lg:order-0"
+          mustReads={mustReads()}
+          blogs={search().blogs}
+          onMustReads={() => showInList({ min: MUST_READ_MIN, sort: 'score' })}
+          onBlogs={(blogs) => update({ blogs })}
+        />
+        <ListFilters
+          class="lg:col-start-4"
+          search={search()}
+          matching={rows().length}
+          total={posts().length}
+          onChange={update}
+          onQuery={setQuery}
+        />
       </Grid>
 
       <Stack as="main" class="pt-14 lg:pt-22.5">
@@ -159,137 +83,20 @@ function ReadingList() {
               </ol>
             }
           >
-            <Grid colsMd={2} colsLg={4} class="swap gap-x-6 gap-y-9">
-              <For each={[...groups()]}>
-                {([company, group]) => (
-                  <Stack as="section" aria-label={company}>
-                    <Typography as="h3" variant="caption" tone="muted" class="flex justify-between pb-2 font-medium">
-                      <span>{company}</span>
-                      <span class="tabular-nums">{group.length}</span>
-                    </Typography>
-                    <Table>
-                      <TableBody>
-                        <For each={group.slice(0, LIST_CONFIG.perBlog)}>{(post) => <IndexRow post={post} />}</For>
-                      </TableBody>
-                    </Table>
-                    <Show when={group.length > LIST_CONFIG.perBlog}>
-                      <Button
-                        class="self-start pt-1.5 text-[13px]"
-                        onClick={() => update({ blogs: [company], sort: 'score' }).then(scrollToList)}
-                      >
-                        See all {group.length}
-                      </Button>
-                    </Show>
-                  </Stack>
-                )}
-              </For>
-            </Grid>
+            <BlogIndex groups={groups()} onSeeAll={(company) => showInList({ blogs: [company], sort: 'score' })} />
           </Show>
         </Show>
 
-        <Stack
-          ref={sentinelRef}
-          direction="row"
-          justify="between"
+        <ListPager
+          sentinelRef={sentinelRef}
           hidden={search().sort === 'blog' || shown().length >= rows().length}
-          class="py-4 text-[13px] text-muted"
-        >
-          <span>
-            Showing {shown().length} of {rows().length}
-          </span>
-          <Button onClick={loadMore}>Load more</Button>
-        </Stack>
+          shown={shown().length}
+          total={rows().length}
+          onLoadMore={loadMore}
+        />
 
         <SiteFooter />
       </Stack>
     </Stack>
-  )
-}
-
-/** One row in the by-blog view: score, title, year. The title's link covers the whole row. */
-function IndexRow(props: { post: PostSummary }) {
-  return (
-    <TableRow class="relative hover:text-signal" classList={{ 'text-muted': reader.marks.isRead(props.post.id) }}>
-      <TableCell
-        class="w-9 pr-2.5 font-semibold tabular-nums"
-        classList={{ 'text-signal': props.post.verdict === 'Must read' }}
-      >
-        {formatScore(props.post.score)}
-      </TableCell>
-      <TableCell class="py-1.75 pr-2.5">
-        <Link to="/posts/$postId" params={{ postId: props.post.id }} class="after:absolute after:inset-0">
-          {props.post.title}
-        </Link>
-      </TableCell>
-      <TableCell class="w-px text-right whitespace-nowrap">
-        <Typography as="time" datetime={props.post.published} variant="caption" tone="muted" numeric>
-          {formatYear(props.post.published)}
-        </Typography>
-      </TableCell>
-    </TableRow>
-  )
-}
-
-function PostRow(props: { post: PostSummary }) {
-  const [summaryOpen, setSummaryOpen] = createSignal(false)
-
-  return (
-    <Grid
-      as="li"
-      colsLg={4}
-      data-verdict={props.post.verdict}
-      data-read={reader.marks.isRead(props.post.id) || undefined}
-      class="grid-cols-[4.5rem_minmax(0,1fr)] gap-x-6 border-t border-line py-4"
-    >
-      <Typography class="font-semibold" numeric>
-        <span classList={{ 'text-signal': props.post.verdict === 'Must read' }}>{formatScore(props.post.score)}</span>
-        <span class="sr-only">{props.post.verdict}</span>
-      </Typography>
-      <Collapsible open={summaryOpen()} onOpenChange={setSummaryOpen} class="lg:col-span-2">
-        <Typography as="h3" variant="title">
-          <Link
-            to="/posts/$postId"
-            params={{ postId: props.post.id }}
-            class="hover:text-signal"
-            classList={{ 'text-muted': reader.marks.isRead(props.post.id) }}
-          >
-            {props.post.title}
-          </Link>
-        </Typography>
-        <Show when={props.post.why}>
-          <Typography tone="muted" class="mt-1.5 max-w-[62ch]">
-            {props.post.why}
-          </Typography>
-        </Show>
-        <Show when={props.post.topics.length}>
-          <Stack as="ul" direction="row" wrap class="mt-2 gap-x-1.5 text-[13px] text-muted">
-            <For each={props.post.topics}>{(topic) => <li class="not-last:after:content-[',']">{topic}</li>}</For>
-          </Stack>
-        </Show>
-        <Stack direction="row" gap="4" class="mt-2.5 text-[13px]">
-          <Show when={props.post.summary.length}>
-            <Collapsible.Trigger class={buttonVariants({ variant: 'underline' })}>
-              {summaryOpen() ? 'Hide summary' : 'Summarize'}
-            </Collapsible.Trigger>
-          </Show>
-          <Toggle variant="underline" pressed={reader.marks.isRead(props.post.id)} onChange={() => reader.marks.toggle(props.post.id)}>
-            {reader.marks.isRead(props.post.id) ? 'Read' : 'Mark as read'}
-          </Toggle>
-        </Stack>
-        <Collapsible.Content as="ul" class="enter mt-3 max-w-[66ch] border-b border-line">
-          <For each={props.post.summary}>{(sentence) => <li class="border-t border-line py-2">{sentence}</li>}</For>
-        </Collapsible.Content>
-      </Collapsible>
-      <Stack as="p" class="col-start-2 mt-2 text-[13px] text-muted tabular-nums lg:col-start-auto lg:mt-0 lg:text-right">
-        <span class="text-ink">{props.post.company}</span>
-        <time datetime={props.post.published}>{formatDate(props.post.published)}</time>
-        <Show when={props.post.minutes}>
-          <span>{props.post.minutes} min</span>
-        </Show>
-        <Show when={props.post.level}>
-          <span>{props.post.level}</span>
-        </Show>
-      </Stack>
-    </Grid>
   )
 }
