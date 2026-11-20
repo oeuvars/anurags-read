@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useCanGoBack, useNavigate, useRouter } from '@tanstack/solid-router'
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from 'solid-js'
 import type { JSX } from 'solid-js'
 import { SiteFooter } from '../components/site-footer'
 import { Button } from '../components/ui/button'
@@ -11,8 +11,8 @@ import { scrollToStart } from '../lib/scroll'
 import { formatDate, formatScore } from '../posts/format'
 import { getPost } from '../posts/server'
 import type { Post } from '../posts/types'
-import { BLOCK_ATTRS, READER_CONFIG } from '../reader/constants'
-import { loadPosition, savePosition } from '../reader/storage'
+import { BLOCK_ATTRS } from '../reader/constants'
+import { reader } from '../reader'
 
 export const Route = createFileRoute('/posts/$postId')({
   loader: ({ params }) => getPost({ data: params.postId }),
@@ -186,76 +186,27 @@ function Article() {
   const blocks = () => Array.from(body?.querySelectorAll<HTMLElement>('[data-block]') ?? [])
   const readingLine = () => Math.max(0, topBar?.getBoundingClientRect().bottom ?? 0)
 
+  // One reading session per article: scroll spy, saved position and resume. A new post id closes the old one.
   createEffect(
     on(
       () => post().id,
       (id) => {
-        let saveTimer: ReturnType<typeof setTimeout> | undefined
-        let spyFrame = 0
-        let userMoved = false
-
-        const save = () => {
-          const line = readingLine() + 8
-          savePosition({
-            id,
-            position: { block: Math.max(0, blocks().findIndex((b) => b.getBoundingClientRect().bottom > line)), t: Date.now() },
-          })
-        }
-
-        const spy = () => {
-          spyFrame = 0
-          const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
-          const passed = headings().filter(
-            (h) => (document.getElementById(h.id)?.getBoundingClientRect().top ?? Infinity) <= READER_CONFIG.spyLinePx,
-          )
-          setActive(atBottom ? headings().at(-1)?.id : (passed.at(-1)?.id ?? headings()[0]?.id))
-        }
-
-        const onScroll = () => {
-          if (!spyFrame) spyFrame = requestAnimationFrame(spy)
-          clearTimeout(saveTimer)
-          saveTimer = setTimeout(save, READER_CONFIG.savePositionDebounceMs)
-        }
-        const onHide = () => document.visibilityState === 'hidden' && save()
-        const onUserMove = () => (userMoved = true)
-
-        addEventListener('scroll', onScroll, { passive: true })
-        addEventListener('resize', onScroll)
-        addEventListener('pagehide', save)
-        document.addEventListener('visibilitychange', onHide)
-        document.addEventListener('keydown', onKey)
-        for (const type of ['wheel', 'touchstart', 'keydown']) addEventListener(type, onUserMove, { passive: true })
-
-        // Resume where you left off. The router resets scroll after render and late fonts shift
-        // layout, so the jump repeats until you scroll yourself.
-        const saved = loadPosition(id)
-        const target = saved?.block ? blocks()[Math.min(saved.block, blocks().length - 1)] : undefined
-        const resume = () => {
-          if (!target || userMoved) return
-          window.scrollTo(0, Math.max(0, target.getBoundingClientRect().top + window.scrollY - readingLine() - 28))
-        }
-        if (target) {
-          requestAnimationFrame(() => requestAnimationFrame(resume))
-          document.fonts.ready.then(resume)
-          target.dataset.resume = ''
-        }
-        const markTimer = setTimeout(() => target && delete target.dataset.resume, READER_CONFIG.resumeMarkMs)
-        spy()
-
-        onCleanup(() => {
-          clearTimeout(saveTimer)
-          clearTimeout(markTimer)
-          cancelAnimationFrame(spyFrame)
-          removeEventListener('scroll', onScroll)
-          removeEventListener('resize', onScroll)
-          removeEventListener('pagehide', save)
-          document.removeEventListener('visibilitychange', onHide)
-          document.removeEventListener('keydown', onKey)
-          for (const type of ['wheel', 'touchstart', 'keydown']) removeEventListener(type, onUserMove)
+        const session = reader.openSession({
+          id,
+          blocks,
+          readingLine,
+          headingIds: () => headings().map((h) => h.id),
+          onActive: setActive,
         })
+        onCleanup(() => session.close())
       },
     ),
   )
+
+  onMount(() => {
+    document.addEventListener('keydown', onKey)
+    onCleanup(() => document.removeEventListener('keydown', onKey))
+  })
 
   return (
     <Stack data-verdict={post().verdict} class="ruled min-h-dvh px-0 sm:px-6 sm:py-10">

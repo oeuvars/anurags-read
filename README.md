@@ -11,16 +11,18 @@ bun run lint   # oxlint, config in .oxlintrc.json
 ## Layout
 
 ```
-data/posts.json            Every post, exported from the claude.ai artifact database
-pipeline/                  The daily scoring task, its rubric and breakdown rules, and helper scripts
-src/posts/catalog.ts       Reads and normalizes data/posts.json (server only)
-src/posts/server.ts        getPosts and getPost server functions
-src/posts/constants.ts     Blogs, verdict bands, list and reader tuning values
-src/reader/storage.ts      Read marks and reading positions in localStorage
-src/routes/index.tsx       Reading list: by-blog index (default), top scored or newest, blog filter, search, min score, hide read, infinite scroll
-src/routes/posts.$postId.tsx  Article: breakdown sections, "On this page" scroll spy, resume position
+data/posts.json                 Every post, exported from the claude.ai artifact database
+pipeline/                       The daily scoring task, its rubric and breakdown rules, and the export script
+design/logo/                    The logo package and the sources it is built from
+src/posts/index.ts              Posts facade: owns the Catalog, which parses data/posts.json with PostParser (server only)
+src/posts/server.ts             getPosts and getPost server functions; they import the facade lazily
+src/posts/constants.ts          Blogs, verdicts, sorts, list tuning values, date formats
+src/reader/index.ts             Reader facade: ReadMarks, ReadingPositions and ArticleSession over one LocalStore
+src/reading-list/index.ts       ReadingList: filtering, sorting and grouping; the use-* hooks wire it into Solid
+src/components/ui/              solid-ui components (Kobalte) plus Typography, Stack and Grid
+src/routes/index.tsx            Reading list: by-blog index (default), top scored or newest, blog filter, search, min score, hide read, infinite scroll
+src/routes/posts.$postId.tsx    Article: breakdown sections, "On this page" scroll spy, resume position
 ```
-
 List filters live in the URL (`/?blogs=["Netflix"]&min=8.5&sort=date`; `sort` is `blog`, `score` or `date`, and `blog` is the default), so the back button and shared links keep them. Readable article blocks carry `data-block`. The block you resume at gets `data-resume` for 5 seconds, so a stylesheet can highlight it.
 
 ## Data

@@ -1,0 +1,20 @@
+import raw from '../../../data/posts.json?raw'
+import type { Post } from '../types'
+import type { PostParser } from './post-parser'
+
+/** Every post in data/posts.json, parsed once when the catalog is built. */
+export class Catalog {
+  readonly #posts: Post[]
+
+  constructor({ parser }: { parser: PostParser }) {
+    this.#posts = parser.parseAll(JSON.parse(raw))
+  }
+
+  all(): Post[] {
+    return this.#posts
+  }
+
+  find(id: string): Post | undefined {
+    return this.#posts.find((post) => post.id === id)
+  }
+}

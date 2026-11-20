@@ -22,6 +22,9 @@ export const VERDICT_BANDS = [
   { verdict: 'Skip', range: '0 to 4.9' },
 ] as const
 
+/** Every verdict, best first. */
+export const VERDICTS = VERDICT_BANDS.map((band) => band.verdict)
+
 export const MUST_READ_MIN = 8.5
 
 export const SORT_OPTIONS: ReadonlyArray<{ sort: Sort; label: string }> = [
