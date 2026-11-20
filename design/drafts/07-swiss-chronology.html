@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 Swiss Chronology</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* After the Müller-Brockmann retrospective timeline: big red years as column heads, black text, photo-free */
+:root { --bg: #f5f4f0; --ink: #141414; --muted: #6f6d68; --line: #cfcdc6; --red: #e2231a; --sans: 'Archivo', 'Helvetica Neue', Arial, sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--sans); }
+.page { max-width: 1280px; margin: 0 auto; padding: 0 28px; }
+.top { display: flex; justify-content: space-between; padding: 18px 0; font-size: 13px; border-bottom: 1px solid var(--ink); }
+.top nav { display: flex; gap: 22px; }
+.top nav a { color: inherit; text-decoration: none; }
+.top nav a[aria-current] { color: var(--red); }
+.hero { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 24px; padding: 34px 0 30px; }
+.hero h1 { grid-column: 1 / 3; font: 800 clamp(48px, 7vw, 96px)/0.9 var(--sans); letter-spacing: -.045em; }
+.hero h1 span { color: var(--red); }
+.hero .k { align-self: end; font-size: 13px; border-top: 1px solid var(--ink); padding-top: 8px; }
+.hero .k b { display: block; font: 800 44px/1 var(--sans); letter-spacing: -.04em; }
+.bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 10px 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); font-size: 13px; }
+.bar input { flex: 1; min-width: 200px; border: 0; background: none; font: inherit; color: var(--ink); }
+.bar button { all: unset; cursor: pointer; padding: 4px 8px; }
+.bar button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+
+/* timeline: each year owns a column band; posts stack under their year */
+.years { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 24px; padding-top: 34px; }
+.year { padding-bottom: 40px; }
+.year h2 { font: 800 clamp(56px, 6vw, 84px)/0.86 var(--sans); letter-spacing: -.05em; color: var(--red); padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.year h2 small { display: block; font: 500 12px var(--sans); letter-spacing: 0; color: var(--muted); margin-top: 8px; }
+.year .post { padding: 12px 0 14px; border-bottom: 1px solid var(--line); }
+.year .post .s { font: 800 22px/1 var(--sans); letter-spacing: -.03em; }
+.year .post[data-verdict="Must read"] .s { color: var(--red); }
+.year .post .s span { font: 500 11px var(--sans); letter-spacing: 0; color: var(--muted); margin-left: 6px; }
+.year .post h3 { font: 700 17px/1.2 var(--sans); letter-spacing: -.01em; margin-top: 6px; }
+.year .post p { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.year.empty h2 { color: var(--line); }
+.year.empty p { font-size: 13px; color: var(--muted); padding-top: 12px; }
+
+/* article: a dated dossier */
+.dossier { border-top: 2px solid var(--ink); margin: 70px 0 100px; padding-top: 14px; }
+.dossier .crumb { display: flex; justify-content: space-between; font-size: 13px; }
+.dossier .h { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 24px; padding: 40px 0 28px; border-bottom: 1px solid var(--ink); }
+.dossier .date { font: 800 clamp(56px, 7vw, 100px)/0.86 var(--sans); letter-spacing: -.05em; color: var(--red); }
+.dossier .date small { display: block; font: 500 13px var(--sans); color: var(--ink); letter-spacing: 0; margin-top: 10px; }
+.dossier h1 { grid-column: 2 / 5; font: 800 clamp(36px, 4.8vw, 66px)/0.95 var(--sans); letter-spacing: -.04em; }
+.dossier .why { grid-column: 2 / 4; font-size: 19px; line-height: 1.45; margin-top: 18px; }
+.dossier .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 24px; padding-top: 28px; }
+.timeline { position: sticky; top: 20px; align-self: start; font-size: 13px; }
+.timeline div { display: grid; grid-template-columns: 52px 1fr; padding: 8px 0; border-top: 1px solid var(--line); }
+.timeline b { color: var(--red); }
+.timeline div[aria-current] { border-top: 2px solid var(--red); font-weight: 700; }
+.text { grid-column: 2 / 4; }
+.text h2 { font: 800 28px/1 var(--sans); letter-spacing: -.03em; margin: 0 0 12px; }
+.text h3 { font: 700 18px var(--sans); margin: 20px 0 6px; }
+.text p { font-size: 17px; line-height: 1.6; margin-bottom: 12px; }
+.text section { margin-bottom: 34px; }
+.side { align-self: start; position: sticky; top: 20px; border-top: 2px solid var(--ink); }
+.side h4 { font-size: 12px; padding: 8px 0; }
+.side dl div { padding: 10px 0; border-top: 1px solid var(--line); }
+.side dt { font-weight: 700; }
+.side dd { font-size: 13px; color: var(--muted); }
+@media (max-width: 900px) {
+  .hero, .years, .dossier .h, .dossier .grid { grid-template-columns: 1fr 1fr; }
+  .hero h1, .dossier h1, .dossier .why, .text { grid-column: 1 / -1; }
+  .timeline, .side { position: static; }
+}
+@media (max-width: 560px) { .years, .hero { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><b>Anurag's Read</b><nav><a href="#">Top scored</a><a href="#" aria-current="page">By year</a><a href="#">By blog</a></nav></div>
+  <section class="hero">
+    <h1>Seven years of <span>engineering</span> posts.</h1>
+    <div class="k" id="k1"></div><div class="k" id="k2"></div>
+  </section>
+  <div class="bar"><input type="search" placeholder="Search titles, topics and summaries" aria-label="Search posts"><button aria-pressed="true">All blogs</button><button>Score 7.0+</button><button>Hide read</button></div>
+  <div class="years" id="years"></div>
+  <article class="dossier" id="art"></article>
+</div>
+<script src="data.js"></script>
+<script>
+const { byYear, total, must, all, article } = window.READ
+const perYear = all.reduce((acc, [d]) => ((acc[d.slice(0, 4)] = (acc[d.slice(0, 4)] ?? 0) + 1), acc), {})
+document.getElementById('k1').innerHTML = `<b>${total}</b>posts scored`
+document.getElementById('k2').innerHTML = `<b>${must}</b>must-reads`
+const years = ['2026', '2025', '2024', '2023', '2022', '2021', '2020', '2019']
+document.getElementById('years').innerHTML = years.map((y) => byYear[y] ? `
+  <div class="year"><h2>${y}<small>${perYear[y]} ${perYear[y] === 1 ? 'post' : 'posts'} · top ${byYear[y].length}</small></h2>
+    ${byYear[y].map((p) => `<div class="post" data-verdict="${p.verdict}"><div class="s">${p.score.toFixed(1)}<span>${p.verdict}</span></div><h3>${p.title}</h3><p>${p.company} · ${new Date(p.published + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · ${p.minutes} min</p></div>`).join('')}
+  </div>` : `<div class="year empty"><h2>${y}<small>0 posts</small></h2><p>Nothing scored from this year.</p></div>`).join('')
+const d = article.deep
+const [yy, mm, dd] = article.published.split('-')
+document.getElementById('art').innerHTML = `
+  <div class="crumb"><span>← Reading list</span><span>${article.company}</span><span>Read the original ↗</span></div>
+  <div class="h">
+    <div class="date">${dd}.${mm}<small>${yy} · ${article.score.toFixed(1)} ${article.verdict}</small></div>
+    <h1>${article.title}</h1>
+    <p class="why">${article.why}</p>
+  </div>
+  <div class="grid">
+    <div class="timeline">${d.mechanisms.map((m, i) => `<div ${i === 1 ? 'aria-current="location"' : ''}><b>${String(i + 1).padStart(2, '0')}</b>${m.name}</div>`).join('')}</div>
+    <div class="text">
+      <section><h2>Context</h2><p>${d.context.join(' ')}</p></section>
+      <section><h2>How it works</h2>${d.mechanisms.slice(0, 3).map((m, i) => `<h3>${String(i + 1).padStart(2, '0')} ${m.name}</h3><p>${m.detail.join(' ')}</p>`).join('')}</section>
+    </div>
+    <aside class="side"><h4>Design decisions</h4><dl>${d.decisions.map((x) => `<div><dt>${x.choice}</dt><dd>Instead of: ${x.rejected}. ${x.why}</dd></div>`).join('')}</dl></aside>
+  </div>`
+</script>
+</body>
+</html>

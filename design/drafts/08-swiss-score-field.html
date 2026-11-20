@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 Swiss Score Field</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* After Müller-Brockmann's Musica Viva posters: small squares placed on a strict field, wide margins, text set flush left */
+:root { --bg: #ecebe6; --ink: #121212; --muted: #75736d; --line: #cbc9c1; --red: #e1251b; --blue: #1f4fd1; --yellow: #f2c230; --sans: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--sans); }
+.page { max-width: 1280px; margin: 0 auto; padding: 0 28px; }
+.top { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 24px; padding: 20px 0; font-size: 13px; }
+.top b { font-weight: 600; }
+.stage { display: grid; grid-template-columns: 2fr 1fr; gap: 0 40px; padding: 10px 0 40px; border-bottom: 1px solid var(--ink); }
+.field { position: relative; }
+.field svg { width: 100%; height: auto; display: block; overflow: visible; }
+.field .ax { font: 500 11px var(--sans); fill: var(--muted); }
+.field rect.p { transition: transform .15s; }
+.field rect.p:hover { stroke: var(--ink); stroke-width: 1.5; }
+.legend { display: flex; gap: 18px; font-size: 12px; margin-top: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; vertical-align: -1px; }
+.copy h1 { font: 800 clamp(44px, 5vw, 72px)/0.9 var(--sans); letter-spacing: -.045em; margin-top: 40px; }
+.copy p { font-size: 15px; margin-top: 18px; max-width: 32ch; color: #333; }
+.copy .controls { margin-top: 28px; border-top: 1px solid var(--ink); }
+.copy .controls div { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.copy .controls b { font-weight: 600; }
+.copy input[type=range] { width: 100%; accent-color: var(--red); margin-top: 10px; }
+
+.list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 40px; padding-top: 30px; }
+.card { padding: 16px 0 22px; border-top: 1px solid var(--ink); }
+.card .sq { display: flex; align-items: center; gap: 10px; font: 600 13px var(--sans); }
+.card .sq i { width: 14px; height: 14px; display: inline-block; }
+.card h2 { font: 600 21px/1.15 var(--sans); letter-spacing: -.02em; margin: 14px 0 8px; }
+.card p { font-size: 14px; color: #3a3a3a; }
+.card .m { font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+.art { margin: 90px 0 100px; display: grid; grid-template-columns: 1fr 2fr; gap: 0 40px; }
+.art .left { position: sticky; top: 20px; align-self: start; }
+.art .crumb { font-size: 13px; padding-bottom: 14px; }
+.art .big { width: 100%; aspect-ratio: 1; position: relative; border: 1px solid var(--ink); }
+.art .big i { position: absolute; width: 14%; aspect-ratio: 1; background: var(--red); left: 62%; bottom: 92%; transform: translateY(100%); }
+.art .big span { position: absolute; left: 12px; bottom: 10px; font: 800 72px/0.8 var(--sans); letter-spacing: -.05em; }
+.art .big small { position: absolute; left: 12px; top: 10px; font-size: 12px; color: var(--muted); }
+.art nav { margin-top: 20px; font-size: 13px; }
+.art nav a { display: flex; gap: 10px; align-items: center; color: inherit; text-decoration: none; padding: 7px 0; border-top: 1px solid var(--line); }
+.art nav a i { width: 8px; height: 8px; background: var(--line); }
+.art nav a[aria-current] i { background: var(--red); }
+.art nav a[aria-current] { font-weight: 600; }
+.art h1 { font: 800 clamp(38px, 5vw, 68px)/0.92 var(--sans); letter-spacing: -.045em; margin-top: 30px; }
+.art .why { font-size: 20px; line-height: 1.4; margin: 20px 0 30px; max-width: 40ch; }
+.art h2 { font: 600 13px var(--sans); padding-top: 10px; border-top: 1px solid var(--ink); margin: 30px 0 12px; }
+.art h3 { font: 600 22px var(--sans); letter-spacing: -.02em; margin: 18px 0 6px; }
+.art p { font-size: 17px; line-height: 1.62; margin-bottom: 12px; max-width: 64ch; }
+@media (max-width: 900px) {
+  .top, .stage, .list, .art { grid-template-columns: 1fr; }
+  .art .left { position: static; }
+  .art .big { max-width: 320px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><b>Anurag's Read</b><span id="tot"></span><span>Updated 21 November 2026</span></div>
+  <section class="stage">
+    <div class="field"><svg id="svg" viewBox="0 0 820 520" role="img" aria-label="Every scored post by publish date and score"></svg>
+      <div class="legend"><span><i style="background:var(--red)"></i>Must read</span><span><i style="background:var(--ink)"></i>Worth reading</span><span><i style="background:var(--line)"></i>Skim or skip</span></div>
+    </div>
+    <div class="copy">
+      <h1>Every post, placed by score.</h1>
+      <div class="controls">
+        <div><span>Blog</span><b>All</b></div>
+        <div><span>Minimum score</span><b>8.5</b></div>
+        <div><span>Sort</span><b>Top scored</b></div>
+        <div><span>Hide read</span><b>Off</b></div>
+      </div>
+      <input type="range" min="0" max="10" step=".5" value="8.5" aria-label="Minimum score">
+    </div>
+  </section>
+  <section class="list" id="list"></section>
+  <article class="art" id="art"></article>
+</div>
+<script src="data.js"></script>
+<script>
+const { all, posts, total, must, article } = window.READ
+document.getElementById('tot').textContent = `${total} posts · ${must} must-reads`
+const W = 820, H = 520, L = 34, B = 30
+const t0 = new Date('2019-10-01').getTime(), t1 = new Date('2026-12-31').getTime()
+const x = (d) => L + ((new Date(d).getTime() - t0) / (t1 - t0)) * (W - L - 10)
+const y = (s) => H - B - ((s - 2) / 8) * (H - B - 10)
+const color = (s) => (s >= 8.5 ? 'var(--red)' : s >= 7 ? 'var(--ink)' : 'var(--line)')
+const grid = [3, 5, 7, 8.5, 10].map((s) => `<line x1="${L}" x2="${W}" y1="${y(s)}" y2="${y(s)}" stroke="var(--line)" ${s === 8.5 ? 'stroke="var(--red)" stroke-dasharray="3 4"' : ''}/><text class="ax" x="0" y="${y(s) + 4}">${s.toFixed(1)}</text>`).join('')
+const yearTicks = [2020, 2021, 2022, 2023, 2024, 2025, 2026].map((yr) => `<line x1="${x(yr + '-01-01')}" x2="${x(yr + '-01-01')}" y1="10" y2="${H - B}" stroke="var(--line)" stroke-width=".5"/><text class="ax" x="${x(yr + '-01-01') + 4}" y="${H - 10}">${yr}</text>`).join('')
+// jitter squares a little so identical dates and scores stay visible
+const dots = all.map(([d, s, c, t], i) => `<rect class="p" x="${x(d) - 3 + ((i * 7) % 5) - 2}" y="${y(s) - 3 + ((i * 3) % 5) - 2}" width="7" height="7" fill="${color(s)}"><title>${s} · ${c} · ${t}</title></rect>`).join('')
+document.getElementById('svg').innerHTML = grid + yearTicks + dots
+document.getElementById('list').innerHTML = posts.filter((p) => p.score >= 8.5).slice(0, 6).map((p) => `
+  <article class="card"><div class="sq"><i style="background:${color(p.score)}"></i>${p.score.toFixed(1)} · ${p.verdict}</div>
+    <h2>${p.title}</h2><p>${p.why}</p><div class="m">${p.company} · ${p.published} · ${p.minutes} min · ${p.level}</div></article>`).join('')
+const d = article.deep
+document.getElementById('art').innerHTML = `
+  <div class="left">
+    <div class="crumb">← Reading list &nbsp;·&nbsp; Read the original ↗</div>
+    <div class="big"><small>${article.company} · ${article.published}</small><i></i><span>${article.score.toFixed(1)}</span></div>
+    <nav>${['Context', 'Architecture', 'How it works', 'Design decisions', 'Key numbers', 'Lessons you can use'].map((t, i) => `<a href="#" ${i === 2 ? 'aria-current="location"' : ''}><i></i>${t}</a>`).join('')}</nav>
+  </div>
+  <div>
+    <h1>${article.title}</h1>
+    <p class="why">${article.why}</p>
+    <h2>Context</h2><p>${d.context.join(' ')}</p>
+    <h2>How it works</h2>${d.mechanisms.slice(0, 3).map((m) => `<h3>${m.name}</h3><p>${m.detail.join(' ')}</p>`).join('')}
+  </div>`
+</script>
+</body>
+</html>

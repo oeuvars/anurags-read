@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 Swiss Panels</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* After martinfoucaut.com: the page is a frame of bordered cells with labelled rails on every edge */
+:root { --bg: #000; --cell: #0b0b0b; --empty: #262626; --fg: #f2f2f2; --muted: #8c8c8c; --edge: #3a3a3a; --red: #ff3b2f; --sans: 'Inter', 'Helvetica Neue', Arial, sans-serif; --r: 10px; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.4 var(--sans); }
+.frame { display: grid; grid-template-columns: 30px 1fr 30px; grid-template-rows: 30px 1fr 30px; gap: 3px; padding: 3px; min-height: 100%; }
+.rail { background: var(--cell); border: 1px solid var(--edge); border-radius: var(--r); color: var(--muted); font-size: 12px; display: flex; align-items: center; }
+.rail.top, .rail.bot { grid-column: 1 / 4; display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; background: none; border: 0; }
+.rail.top span, .rail.bot span { background: var(--cell); border: 1px solid var(--edge); border-radius: var(--r); padding: 6px 10px; }
+.rail.top span:first-child { color: var(--fg); }
+.rail.side { writing-mode: vertical-rl; justify-content: space-around; padding: 10px 0; }
+.rail.side.l { transform: rotate(180deg); }
+.main { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; align-content: start; }
+.c { background: var(--cell); border: 1px solid var(--edge); border-radius: var(--r); padding: 10px 12px; min-height: 60px; }
+.c.e { background: var(--empty); }
+.c h6 { font: 500 12px var(--sans); color: var(--muted); margin-bottom: 8px; }
+.intro { grid-column: 1 / 4; font: 500 22px/1.25 var(--sans); padding: 14px 14px 30px; }
+.intro span { color: var(--muted); }
+.stat b { display: block; font: 600 38px/1 var(--sans); letter-spacing: -.03em; }
+.blogs { grid-column: 1 / 4; }
+.blogs ul { list-style: none; columns: 3; font-size: 14px; }
+.blogs li { padding: 2px 0; cursor: pointer; color: var(--muted); }
+.blogs li[aria-pressed=true] { color: var(--fg); }
+.blogs sup { font-size: 9px; color: var(--muted); margin-left: 3px; }
+.ctrl { grid-column: 4 / 7; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; align-content: start; }
+.ctrl input[type=search] { grid-column: 1 / 3; background: none; border: 0; border-bottom: 1px solid var(--edge); color: var(--fg); font: inherit; padding: 6px 0; }
+.ctrl input[type=range] { accent-color: var(--red); width: 100%; }
+.ctrl .opt { color: var(--muted); }
+.ctrl .opt b { color: var(--fg); font-weight: 500; }
+.post { grid-column: span 2; display: flex; flex-direction: column; gap: 8px; min-height: 210px; cursor: pointer; }
+.post:hover { border-color: var(--fg); }
+.post .row { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+.post .sc { font: 600 44px/0.9 var(--sans); letter-spacing: -.04em; }
+.post[data-verdict="Must read"] .sc { color: var(--red); }
+.post h3 { font: 500 18px/1.2 var(--sans); }
+.post p { color: var(--muted); font-size: 13px; flex: 1; }
+.post .row.b span:last-child { color: var(--fg); }
+
+/* article: same frame, the cells become a reading layout */
+.gap { height: 60px; }
+.a-title { grid-column: 1 / 5; padding: 16px 16px 26px; }
+.a-title h1 { font: 500 clamp(30px, 3.6vw, 48px)/1.05 var(--sans); letter-spacing: -.025em; }
+.a-title p { font-size: 17px; color: var(--muted); margin-top: 14px; max-width: 60ch; }
+.a-score { grid-column: 5 / 7; display: flex; flex-direction: column; justify-content: space-between; }
+.a-score b { font: 600 120px/0.8 var(--sans); letter-spacing: -.06em; color: var(--red); }
+.toc { grid-column: 1 / 2; grid-row: span 3; align-self: stretch; }
+.toc a { display: block; color: var(--muted); text-decoration: none; padding: 5px 0; font-size: 13px; }
+.toc a[aria-current] { color: var(--fg); }
+.toc a[aria-current]::before { content: '→ '; color: var(--red); }
+.sec { grid-column: 2 / 6; padding: 16px 20px 22px; }
+.sec h2 { font: 500 12px var(--sans); color: var(--muted); margin-bottom: 10px; }
+.sec h3 { font: 500 19px var(--sans); margin: 16px 0 6px; }
+.sec p { font-size: 16px; line-height: 1.65; color: #d8d8d8; margin-bottom: 10px; max-width: 66ch; }
+.nums { grid-column: 6 / 7; grid-row: span 3; }
+.nums li { list-style: none; padding: 8px 0; border-top: 1px solid var(--edge); font-size: 13px; }
+@media (max-width: 900px) {
+  .frame { grid-template-columns: 1fr; grid-template-rows: auto; }
+  .rail.side { display: none; }
+  .rail.top, .rail.bot { grid-column: 1; grid-template-columns: repeat(3, 1fr); }
+  .main { grid-template-columns: 1fr 1fr; }
+  .main > * { grid-column: 1 / -1 !important; grid-row: auto !important; }
+  .post { grid-column: span 1 !important; }
+}
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="rail top"><span>Anurag's Read</span><span>Reading list</span><span>Must-reads</span><span>Newest</span><span>By blog</span><span id="upd"></span></div>
+  <div class="rail side l"><span>Score 0–10</span><span>12 blogs</span><span>Daily</span></div>
+  <main class="main" id="main"></main>
+  <div class="rail side r"><span>Must read 8.5+</span><span>Worth reading 7.0+</span><span>Skim 5.0+</span></div>
+  <div class="rail bot"><span>Score</span><span>Title</span><span>Blog</span><span>Published</span><span>Length</span><span>Level</span></div>
+</div>
+<script src="data.js"></script>
+<script>
+const { posts, counts, total, must, avg, article } = window.READ
+document.getElementById('upd').textContent = 'Updated 21.11.2026'
+const d = article.deep
+document.getElementById('main').innerHTML = `
+  <div class="c intro">${must} must-reads <span>out of ${total} engineering posts, scored and broken down.</span></div>
+  <div class="c stat"><h6>Posts</h6><b>${total}</b></div>
+  <div class="c stat"><h6>Must read</h6><b>${must}</b></div>
+  <div class="c stat"><h6>Average</h6><b>${avg}</b></div>
+  <div class="c blogs"><h6>Blogs</h6><ul><li aria-pressed="true">All<sup>${total}</sup></li>${Object.entries(counts).map(([c, n]) => `<li>${c}<sup>${n}</sup></li>`).join('')}</ul></div>
+  <div class="c ctrl"><h6 style="grid-column:1/3">Filter</h6><input type="search" placeholder="Search titles, topics and summaries" aria-label="Search posts">
+    <div><span class="opt">Min score <b>7.0</b></span><input type="range" min="0" max="10" step=".5" value="7"></div>
+    <div class="opt">Sort <b>Top scored</b><br>Hide read <b>Off</b></div></div>
+  ${posts.map((p) => `
+  <article class="c post" data-verdict="${p.verdict}">
+    <div class="row"><span>${p.company}</span><span>${p.published}</span></div>
+    <div class="sc">${p.score.toFixed(1)}</div>
+    <h3>${p.title}</h3>
+    <p>${p.why}</p>
+    <div class="row b"><span>${p.minutes} min · ${p.level}</span><span>${p.verdict}</span></div>
+  </article>`).join('')}
+  <div class="c e"></div><div class="c e"></div>
+  <div class="gap" style="grid-column:1/7"></div>
+  <div class="c a-title"><h6>${article.company} · ${article.published} · Read the original ↗</h6><h1>${article.title}</h1><p>${article.why}</p></div>
+  <div class="c a-score"><h6>${article.verdict}</h6><b>${article.score.toFixed(1)}</b><h6>${article.minutes} min original · ${article.level}</h6></div>
+  <nav class="c toc"><h6>On this page</h6>${['Context', 'Architecture', 'How it works', 'Decisions', 'Numbers', 'Failures', 'Lessons', 'Glossary'].map((t, i) => `<a href="#" ${i === 2 ? 'aria-current="location"' : ''}>${t}</a>`).join('')}</nav>
+  <section class="c sec"><h2>Context</h2><p>${d.context.join(' ')}</p></section>
+  <aside class="c nums"><h6>Key numbers</h6><ul>${d.numbers.map((n) => `<li>${n}</li>`).join('')}</ul></aside>
+  <section class="c sec"><h2>Architecture</h2><p>${d.architecture.join(' ')}</p></section>
+  <section class="c sec"><h2>How it works</h2>${d.mechanisms.slice(0, 2).map((m) => `<h3>${m.name}</h3><p>${m.detail.join(' ')}</p>`).join('')}</section>`
+</script>
+</body>
+</html>

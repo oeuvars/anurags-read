@@ -92,3 +92,68 @@ Collected on 2026-11-20 from Dribbble (11 searches) and Pinterest (5 searches) i
 - [Stemstack documentation template, sticky TOC](https://dribbble.com/shots/22617130-Stemstack-Framer-Web-Documentation-Site-Template)
 - [Hospitality B2B editorial article layout, Equal](https://dribbble.com/shots/27430397-Hospitality-B2B-Editorial-Article-Layout)
 - [Promova article page, Vitalii Radov](https://dribbble.com/shots/25489079-Promova-Framer-Template-Article-page)
+
+## Round 2: Swiss style, 2026-11-21
+
+Draft 02 (Swiss index) was the pick. A second pass covered 6 Dribbble searches, 5 Pinterest searches, the Siteinspire grid-layout category and three live sites. The 37 references below feed drafts 06 to 10.
+
+What the Swiss references do that draft 02 did not:
+
+- Make one colour the whole field, not just an accent. Müller-Brockmann's Stadttheater programmes are a red sheet with white type and ruled entries.
+- Use dates as display type. His retrospective timeline sets years as huge red numerals at the head of each column.
+- Plot instead of list. The Musica Viva posters place small squares on a strict field, and a score-by-date chart does the same with 563 posts.
+- Frame the page as cells. Martin Foucaut's site has bordered cells with labelled rails on all four edges.
+- Use one type size for almost everything. Haikoo and the Swiss Design Awards site rank by position and colour, not by size.
+
+### 06 Programm (red field)
+
+- [Pin: Müller-Brockmann, Juni-Festwochen Zürich 1959 Stadttheater](https://in.pinterest.com/pin/496451558901816992/)
+- [Pin: Müller-Brockmann, Berlin film festival / Stadttheater](https://in.pinterest.com/pin/423268064972367819/)
+- [Pin: typografie schweizer A3 poster, red block on grid](https://in.pinterest.com/pin/986006912187138456/)
+- [Pin: Swiss style, red and grey poster](https://in.pinterest.com/pin/644507396717814964/)
+- [Pin: international typographic style, orange and red](https://in.pinterest.com/pin/135108057555861435/)
+- [Pin: The Jam, Swissted-style red poster](https://in.pinterest.com/pin/1147573548798635196/)
+- [Swissted Animated: The Jam, Pete Barr](https://dribbble.com/shots/9517128-Swissted-Animated-The-Jam)
+
+### 07 Chronology (years as display type)
+
+- [Pin: Josef Müller-Brockmann retrospective timeline web layout](https://in.pinterest.com/pin/453878468677342057/)
+- [Pin: Grid Systems / Raster systeme cover](https://in.pinterest.com/pin/118923246379837910/)
+- [Pin: Six news index, years in a left column](https://in.pinterest.com/pin/279363983126578679/)
+- [Pin: Swiss style brochure set, black and white panels](https://in.pinterest.com/pin/836191855843786858/)
+- [Pin: Precision 23, red and black](https://in.pinterest.com/pin/1120551951049871891/)
+- [A3 International Typographic Style poster grid, Stephen Kelman](https://dribbble.com/shots/19689331-A3-International-Typographic-Style-Poster-Grid-System-InDesign)
+- [Neue Grafik, nolan davis kiely](https://dribbble.com/shots/27177333-Neue-Grafik)
+
+### 08 Score field (plotted squares)
+
+- [Pin: Müller-Brockmann, Musica Viva, squares on a field](https://in.pinterest.com/pin/1093600722051167241/)
+- [Pin: Musica Viva, rotated square composition](https://in.pinterest.com/pin/509610514057198244/)
+- [Pin: Müller-Brockmann, numbers and type study](https://in.pinterest.com/pin/511228995220571550/)
+- [Pin: Müller-Brockmann, record and red disc](https://in.pinterest.com/pin/651896114829615279/)
+- [Pin: layout levels study, calm / balance / power grids](https://in.pinterest.com/pin/843721311478841194/)
+- [Pin: "The Scream of the Sheep" Swiss grid poster](https://in.pinterest.com/pin/354306695704714440/)
+- [Pin: Swiss poster on a strict modular grid](https://in.pinterest.com/pin/620230179981403222/)
+
+### 09 Panels (cells and rails)
+
+- [Martin Foucaut, live site](https://www.martinfoucaut.com/)
+- [Siteinspire: Martin Foucaut](https://www.siteinspire.com/website/13685-martin-foucaut)
+- [Siteinspire: grid layout category](https://www.siteinspire.com/websites/category/grid-layout)
+- [Website with 12-Column Grid System, Sekar Station](https://dribbble.com/shots/24784508-Website-with-12-Column-Grid-System)
+- [Swiss-Style Agency Website Design, Pentaclay](https://dribbble.com/shots/27354473-Swiss-Style-Agency-Website-Design)
+- [Cipher, index website UI, LAIN](https://dribbble.com/shots/27829193-Cipher-Tech-Market-Research-Analytics-Company-Index-Website-UI)
+- [Pin: Schweizer Rastersystem](https://in.pinterest.com/pin/863213453625758875/)
+- [Pin: Swiss style brochure, black and white spreads](https://in.pinterest.com/pin/863213453612823388/)
+
+### 10 Blog index (one size, ruled lists)
+
+- [Haikoo Studio, live site](https://www.haikoo.org/)
+- [Siteinspire: Haikoo Studio](https://www.siteinspire.com/website/13678-haikoo-studio)
+- [Swiss Design Awards 2026, live site](https://2026.swissdesignawards.ch)
+- [Pin: serif name index with years and thumbnails](https://in.pinterest.com/pin/587227238954745887/)
+- [Pin: project index in black and white](https://in.pinterest.com/pin/1112037333002236199/)
+- [Introducing Index Website, Oğuz Yağız Kara](https://dribbble.com/shots/23398253-Introducing-Index-Website)
+- [INDEX fashion editorial website, illarion lyakshev](https://dribbble.com/shots/27722101-INDEX-Fashion-Editorial-Website-Art-Direction-Web-Design)
+- [Swiss Minimal Portfolio Website for Studios, Rimsha](https://dribbble.com/shots/27816607-Swiss-Minimal-Portfolio-Website-for-Studios)
+- [Website design for Dieter Rams, Obys](https://dribbble.com/shots/5078472-Website-design-for-Dieter-Rams)

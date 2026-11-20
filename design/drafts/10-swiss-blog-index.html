@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10 Swiss Blog Index</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* After haikoo.org and the Swiss Design Awards site: one typeface, one size for almost everything, columns of ruled lists */
+:root { --bg: #fff; --ink: #0d0d0d; --muted: #8b8b8b; --line: #e3e3e3; --red: #ff2a1a; --sans: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --bg: #111; --ink: #f0f0f0; --muted: #808080; --line: #2a2a2a; } }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.35 var(--sans); }
+.page { max-width: 1360px; margin: 0 auto; padding: 22px 24px 0; }
+.g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 24px; }
+.top { align-items: start; }
+.top .name { font: 600 28px/1 var(--sans); letter-spacing: -.02em; display: flex; gap: 10px; align-items: center; }
+.top .name i { width: 22px; height: 22px; border-radius: 50%; background: var(--red); }
+.top .intro { grid-column: 2 / 4; font: 600 28px/1.12 var(--sans); letter-spacing: -.02em; color: var(--muted); }
+.top .intro b { color: var(--ink); font-weight: 600; }
+.top .tools { text-align: right; font-size: 14px; display: flex; flex-direction: column; gap: 6px; align-items: end; }
+.top .tools input { border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; color: var(--ink); text-align: right; width: 220px; padding: 3px 0; }
+.top .tools span { color: var(--muted); cursor: pointer; }
+.top .tools span[aria-pressed=true] { color: var(--ink); }
+.blocks { padding-top: 90px; row-gap: 34px; }
+.blog h2 { font: 500 13px var(--sans); color: var(--muted); padding-bottom: 8px; display: flex; justify-content: space-between; }
+.blog ol { list-style: none; }
+.blog li { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.blog li:last-child { border-bottom: 1px solid var(--line); }
+.blog li:hover { color: var(--red); }
+.blog li .s { font-weight: 600; font-variant-numeric: tabular-nums; }
+.blog li[data-verdict="Must read"] .s { color: var(--red); }
+.blog li .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blog li .y { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.blog .more { font-size: 13px; color: var(--muted); padding-top: 6px; }
+.foot { margin-top: 70px; padding: 14px 0; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.foot span:last-child { text-align: right; }
+
+/* article: an overlay sheet, like the Swiss Design Awards open-call panel over the finalist columns */
+.overlay { position: relative; margin-top: 60px; padding: 40px 0 100px; }
+.overlay::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(transparent 0 19px, var(--line) 19px 20px); opacity: .5; z-index: 0; }
+.sheet { position: relative; z-index: 1; background: var(--bg); max-width: 980px; margin: 0 auto; padding: 22px 40px 50px; border: 1px solid var(--ink); }
+.sheet .bar { display: flex; justify-content: space-between; font-size: 14px; }
+.sheet .bar span:first-child::before { content: '← '; }
+.sheet h1 { font: 500 clamp(40px, 5.6vw, 76px)/1 var(--sans); letter-spacing: -.035em; margin: 34px 0 6px; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 10px; }
+.sheet .facts { display: flex; gap: 24px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin: 18px 0 26px; }
+.sheet .facts b { color: var(--red); font-weight: 600; }
+.sheet .why { font: 500 24px/1.25 var(--sans); letter-spacing: -.01em; max-width: 36ch; }
+.sheet .cols { display: grid; grid-template-columns: 200px 1fr; gap: 40px; margin-top: 40px; }
+.sheet nav { position: sticky; top: 20px; align-self: start; font-size: 14px; }
+.sheet nav a { display: block; color: var(--muted); text-decoration: none; padding: 6px 0; border-top: 1px solid var(--line); }
+.sheet nav a[aria-current] { color: var(--ink); }
+.sheet nav a[aria-current]::after { content: ' ●'; color: var(--red); font-size: 10px; vertical-align: 2px; }
+.sheet section { margin-bottom: 30px; }
+.sheet h2 { font: 500 14px var(--sans); color: var(--muted); margin-bottom: 8px; }
+.sheet h3 { font: 600 19px var(--sans); margin: 16px 0 6px; }
+.sheet p { font-size: 17px; line-height: 1.6; margin-bottom: 12px; }
+.sheet dl div { display: grid; grid-template-columns: 180px 1fr; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.sheet dt { font-weight: 600; }
+@media (max-width: 1000px) { .g4 { grid-template-columns: 1fr 1fr; } .top .intro { grid-column: 1 / -1; order: 3; margin-top: 18px; } .top .tools { align-items: start; text-align: left; } }
+@media (max-width: 620px) { .g4 { grid-template-columns: 1fr; } .sheet { padding: 18px; } .sheet .cols { grid-template-columns: 1fr; } .sheet nav { position: static; } .sheet dl div { grid-template-columns: 1fr; gap: 2px; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="g4 top">
+    <div class="name"><i></i>Anurag's Read</div>
+    <p class="intro" id="intro"></p>
+    <div class="tools"><input type="search" placeholder="Search" aria-label="Search posts"><span aria-pressed="true">By blog</span><span>Top scored</span><span>Newest</span><span>Hide read</span></div>
+  </header>
+  <section class="g4 blocks" id="blocks"></section>
+  <footer class="g4 foot"><span>© 2026 Anurag's Read</span><span>Scored daily at 10:00 IST</span><span id="cnt"></span><span>Must read ● 8.5+</span></footer>
+  <div class="overlay"><article class="sheet" id="sheet"></article></div>
+</div>
+<script src="data.js"></script>
+<script>
+const { byCompany, counts, total, must, article } = window.READ
+document.getElementById('intro').innerHTML = `<b>${must} must-reads</b> across ${Object.keys(counts).length} engineering blogs: ${Object.keys(counts).join(', ')}.`
+document.getElementById('cnt').textContent = `${total} posts scored`
+document.getElementById('blocks').innerHTML = Object.entries(byCompany).sort((a, b) => b[1][0].score - a[1][0].score).map(([c, ps]) => `
+  <div class="blog"><h2><span>${c}</span><span>${counts[c]}</span></h2>
+    <ol>${ps.map((p) => `<li data-verdict="${p.verdict}"><span class="s">${p.score.toFixed(1)}</span><span class="t">${p.title}</span><span class="y">${p.published.slice(0, 4)}</span></li>`).join('')}</ol>
+    <div class="more">All ${counts[c]} from ${c} →</div>
+  </div>`).join('')
+const d = article.deep
+document.getElementById('sheet').innerHTML = `
+  <div class="bar"><span>Reading list</span><span>Read the original ↗</span></div>
+  <h1>${article.title}</h1>
+  <div class="facts"><b>${article.score.toFixed(1)} ${article.verdict}</b><span>${article.company}</span><span>${article.published}</span><span>${article.minutes} min original</span><span>${article.level}</span></div>
+  <p class="why">${article.why}</p>
+  <div class="cols">
+    <nav>${['Context', 'Architecture', 'How it works', 'Design decisions', 'Key numbers', 'Lessons you can use'].map((t, i) => `<a href="#" ${i === 0 ? 'aria-current="location"' : ''}>${t}</a>`).join('')}</nav>
+    <div>
+      <section><h2>Context</h2><p>${d.context.join(' ')}</p></section>
+      <section><h2>Architecture</h2><p>${d.architecture.join(' ')}</p></section>
+      <section><h2>Design decisions</h2><dl>${d.decisions.map((x) => `<div><dt>${x.choice}</dt><dd>Instead of: ${x.rejected}. ${x.why}</dd></div>`).join('')}</dl></section>
+    </div>
+  </div>`
+</script>
+</body>
+</html>
