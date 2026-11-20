@@ -4,6 +4,38 @@
   "depth": "full",
   "scope": "app",
   "shape": "app screen",
+  "theme": "brand (project system: Swiss index, kept)",
+  "hero": "none",
+  "nav": "kept: back control and original link",
+  "footer": "kept: sources and scoring bands",
+  "imagery": "none",
+  "photos": [],
+  "signature": "the score on the 0 to 10 verdict bands",
+  "sections": [
+   "score record",
+   "contents",
+   "context",
+   "architecture",
+   "mechanisms",
+   "design decisions",
+   "key numbers",
+   "failures and limits",
+   "lessons",
+   "glossary",
+   "footer"
+  ],
+  "waived": [
+   "49b"
+  ],
+  "prompt": "layout-only drafts of the article page in the site own Swiss index system",
+  "entry": "design/drafts/post/{rail,side-heads,title-block}/index.html",
+  "date": "2026-11-20"
+ },
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "app screen",
   "theme": "almanac, atelier, blueprint (three drafts of /posts/$postId)",
   "hero": "none",
   "nav": "kept: back control and original link",

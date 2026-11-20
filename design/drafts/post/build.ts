@@ -1,6 +1,7 @@
-// Writes the three article-page drafts (almanac, atelier, blueprint) from one real post in data/posts.json.
+// Writes the three article-page layout drafts (rail, side-heads, title-block) from one real post in data/posts.json.
+// All three use the site's own system (swiss.css: Inter Tight, paper, ink, one red); only the layout differs.
 //   bun design/drafts/post/build.ts [postId]
-// Each draft is a static index.html beside its own page.css, tokens.css and base.css; open it straight from disk.
+// Each draft is a static index.html beside its own page.css, which imports ../swiss.css; open it straight from disk.
 import { join } from 'node:path'
 import posts from '../../../data/posts.json'
 import { SOURCES, VERDICT_BANDS } from '../../../src/posts/constants'
@@ -10,7 +11,7 @@ const post = (posts as Post[]).find((p) => p.id === (process.argv[2] ?? 'aws-fa7
 if (!post) throw new Error(`no post ${process.argv[2]}`)
 
 const esc = (s: string) => s.replace(/(\w)'(\w)/g, '$1’$2').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-// Numerals in mono, for the themes whose figures are set in Plex Mono.
+// Numerals as tabular figures, so the key numbers line up.
 const nums = (s: string) => esc(s).replace(/\d[\d,.]*\d|\d/g, '<span class="num">$&</span>')
 const paras = (sentences: string[], per = 3) =>
   Array.from({ length: Math.ceil(sentences.length / per) }, (_, i) => sentences.slice(i * per, (i + 1) * per).join(' '))
@@ -88,17 +89,18 @@ spy()
 document.querySelector('[data-back]')?.addEventListener('click', () => (history.length > 1 ? history.back() : location.assign('/')))
 </script>`
 
-const page = ({ fonts, body, verdictAttr = true }: { fonts: string; body: string; verdictAttr?: boolean }) => `<!doctype html>
+const page = ({ body }: { body: string }) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(post.title)} | Anurag’s Read</title>
 <meta name="description" content="${esc(post.why)}">
-${fonts}
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="page.css">
 </head>
-<body${verdictAttr ? ` data-verdict="${post.verdict}"` : ''}>
+<body data-verdict="${post.verdict}">
 ${body}
 ${SPY}
 </body>
@@ -118,8 +120,8 @@ const footer = (cls: string) => `<footer class="${cls}">
 const topics = post.topics.map((t) => `<li>${esc(t)}</li>`).join('')
 const at = (n: number) => `${n * 10}%`
 
-// ---------- Almanac: the reference sheet. Record beside the head, contents rail, tables on the printed sheet.
-const almanacSection = (s: Section) => {
+// ---------- Rail: the score record beside the head, a sticky contents rail, decisions and glossary as ruled tables.
+const railSection = (s: Section) => {
   const head = `<h2 data-block>${s.title}</h2>`
   if (s.kind === 'prose') return `<section id="${s.id}" class="sec">${head}<div class="prose">${paras(s.prose!)}</div></section>`
   if (s.kind === 'mechs')
@@ -139,15 +141,13 @@ const almanacSection = (s: Section) => {
   const rows = `<ul class="rows">${s.list!.map((x) => `<li data-block>${sheet ? nums(x) : esc(x)}</li>`).join('')}</ul>`
   return `<section id="${s.id}" class="sec${half ? ' sec--half' : ''}">${head}${sheet ? `<div class="sheet">${rows}</div>` : rows}</section>`
 }
-const almanacToc = sections
+const railToc = sections
   .flatMap((s) => [
     `<li><a href="#${s.id}">${s.title}</a></li>`,
     ...(s.mechs ?? []).map((m) => `<li class="toc-sub"><a href="#${m.id}">${esc(m.name)}</a></li>`),
   ])
   .join('')
-const almanac = page({
-  fonts: `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">`,
+const rail = page({
   body: `<nav class="bar" aria-label="Article">
   <div class="container bar-in">
     <button type="button" class="bar-link" data-back>Reading list</button>
@@ -157,7 +157,7 @@ const almanac = page({
 <main>
   <header class="container head">
     <div class="head-text">
-      <h1 data-block>${esc(post.title)}</h1>
+      <h1 data-block><a href="${post.url}" target="_blank" rel="noopener">${esc(post.title)}</a></h1>
       <p class="lead" data-block>${esc(post.why)}</p>
       <ul class="topics" aria-label="Topics">${topics}</ul>
     </div>
@@ -177,17 +177,17 @@ const almanac = page({
     </aside>
   </header>
   <div class="container body">
-    <nav class="toc" aria-label="On this page" data-toc><ol>${almanacToc}</ol></nav>
+    <nav class="toc" aria-label="On this page" data-toc><ol>${railToc}</ol></nav>
     <div class="sections">
-      ${sections.map(almanacSection).join('\n')}
+      ${sections.map(railSection).join('\n')}
     </div>
   </div>
 </main>
 ${footer('foot')}`,
 })
 
-// ---------- Atelier: the long read. Wall-label card beside the head, contents as a ruled list, side heads.
-const atelierSection = (s: Section) => {
+// ---------- Side heads: a full-width title, contents as a numbered grid, each section head held in the left column.
+const sideSection = (s: Section) => {
   const head = `<h2 class="side-head" data-block>${s.title}</h2>`
   let body = ''
   if (s.kind === 'prose') body = `<div class="prose${s.id === 's-context' ? ' prose--open' : ''}">${paras(s.prose!)}</div>`
@@ -204,24 +204,21 @@ const atelierSection = (s: Section) => {
     body = `<dl class="glossary">${s.glossary!.map((g) => `<div data-block><dt>${esc(g.term)}</dt><dd>${esc(g.meaning)}</dd></div>`).join('')}</dl>`
   return `<section id="${s.id}" class="sec">${head}<div class="sec-body">${body}</div></section>`
 }
-const atelier = page({
-  fonts: `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://api.fontshare.com/v2/css?f[]=sentient@300,400&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400&display=swap" rel="stylesheet">`,
+const sideHeads = page({
   body: `<nav class="bar" aria-label="Article">
   <div class="container bar-in">
     <button type="button" class="bar-link" data-back>Reading list</button>
     <p class="bar-now" data-current-title aria-live="polite"></p>
-    <a class="btn" href="${post.url}" target="_blank" rel="noopener">Read the original</a>
+    <a class="bar-link" href="${post.url}" target="_blank" rel="noopener">Read the original</a>
   </div>
 </nav>
 <main>
   <header class="container head">
     <div class="head-text">
-      <h1 data-block>${esc(post.title)}</h1>
+      <h1 data-block><a href="${post.url}" target="_blank" rel="noopener">${esc(post.title)}</a></h1>
       <p class="lead" data-block>${esc(post.why)}</p>
     </div>
-    <aside class="stock record" aria-label="Score">
+    <aside class="record" aria-label="Score">
       <p class="record-score">${score}</p>
       <p class="record-verdict">${post.verdict}</p>
       <dl class="record-meta">
@@ -236,13 +233,13 @@ const atelier = page({
     <ol>${sections.map((s, i) => `<li><a href="#${s.id}" data-title="${s.title}"><span class="contents-n" aria-hidden="true">${i + 1}</span>${s.title}</a></li>`).join('')}</ol>
   </nav>
   <div class="container sections">
-    ${sections.map(atelierSection).join('\n')}
+    ${sections.map(sideSection).join('\n')}
   </div>
 </main>
 ${footer('foot')}`,
 })
 
-// ---------- Blueprint: the drawing register. Title block with the score dimensioned, sheet index, keylined registers.
+// ---------- Title block: a ruled grid of the post's facts with the score on a 0 to 10 line, a sticky section index, ruled registers.
 const bpHead = (s: Section, i: number) => `<header class="reg-head"><span class="reg-n num" aria-hidden="true">${two(i)}</span><h2 data-block>${s.title}</h2></header>`
 const bpBody = (s: Section) => {
   if (s.kind === 'prose') return `<div class="prose">${paras(s.prose!)}</div>`
@@ -260,7 +257,7 @@ const bpBody = (s: Section) => {
 }
 // Pairs that read as elevations: two registers side by side, parted by one heavy line.
 const PAIRS = [['s-context', 's-arch'], ['s-fail', 's-les']]
-const blueprintSections = sections
+const blockSections = sections
   .map((s, i) => ({ s, i }))
   .reduce<{ s: Section; i: number }[][]>((rows, cur) => {
     const last = rows.at(-1)
@@ -273,18 +270,16 @@ const blueprintSections = sections
       : row.map(({ s, i }) => `<section id="${s.id}" class="reg reg--${s.kind}">${bpHead(s, i)}${bpBody(s)}</section>`).join(''),
   )
   .join('\n')
-const blueprint = page({
-  fonts: `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">`,
+const titleBlock = page({
   body: `<nav class="bar" aria-label="Article">
   <div class="container bar-in">
     <button type="button" class="bar-link" data-back>Reading list</button>
-    <a class="btn btn--primary" href="${post.url}" target="_blank" rel="noopener">Read the original</a>
+    <a class="bar-link" href="${post.url}" target="_blank" rel="noopener">Read the original</a>
   </div>
 </nav>
 <main class="container">
   <header class="title-block">
-    <div class="tb-title"><h1 data-block>${esc(post.title)}</h1></div>
+    <div class="tb-title"><h1 data-block><a href="${post.url}" target="_blank" rel="noopener">${esc(post.title)}</a></h1></div>
     <div class="tb-score" aria-label="Score">
       <p class="tb-figure">${score}</p>
       <p class="tb-verdict">${post.verdict}</p>
@@ -311,7 +306,7 @@ const blueprint = page({
     <ol data-strip>${sections.map((s, i) => `<li><a href="#${s.id}"><span class="num">${two(i)}</span>${s.title}</a></li>`).join('')}</ol>
   </nav>
   <div class="registers">
-    ${blueprintSections}
+    ${blockSections}
   </div>
 </main>
 ${footer('foot')}`,
@@ -319,8 +314,8 @@ ${footer('foot')}`,
 
 const here = import.meta.dir
 await Promise.all([
-  Bun.write(join(here, 'almanac/index.html'), almanac),
-  Bun.write(join(here, 'atelier/index.html'), atelier),
-  Bun.write(join(here, 'blueprint/index.html'), blueprint),
+  Bun.write(join(here, 'rail/index.html'), rail),
+  Bun.write(join(here, 'side-heads/index.html'), sideHeads),
+  Bun.write(join(here, 'title-block/index.html'), titleBlock),
 ])
 console.log(`wrote 3 drafts for ${post.id}`)
