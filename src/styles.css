@@ -1,1 +1,96 @@
 @import 'tailwindcss';
+
+/* Swiss index: one typeface, one red, ruled lists. Text colours clear 4.5:1 on their paper. */
+:root {
+  --paper: #fff;
+  --ink: #0d0d0d;
+  --muted: #737373;
+  --line: #e3e3e3;
+  --signal: #e8200f;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #111;
+    --ink: #f0f0f0;
+    --muted: #8a8a8a;
+    --line: #2a2a2a;
+    --signal: #ff4d3d;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-signal: var(--signal);
+  --font-sans: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-[15px] leading-[1.35] text-ink antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    @apply bg-signal text-paper;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-signal;
+  }
+}
+
+@layer components {
+  /* Breakdown sections are generated markup, so their type is set here rather than per element. */
+  .breakdown section {
+    @apply mb-10 scroll-mt-20;
+  }
+  .breakdown h2 {
+    @apply mb-3 border-t border-ink pt-2 text-sm font-medium text-muted;
+  }
+  .breakdown h3 {
+    @apply mt-6 mb-2 text-[19px] leading-tight font-semibold;
+  }
+  .breakdown p {
+    @apply mb-3 max-w-[66ch] text-[17px] leading-[1.6];
+  }
+  .breakdown ul li {
+    @apply border-t border-line py-2.5 text-[17px] leading-[1.5] last:border-b;
+  }
+  .breakdown dl.decision {
+    @apply grid grid-cols-[7.5rem_minmax(0,1fr)] border-t border-line py-2 text-[15px] leading-[1.45] last-of-type:border-b;
+  }
+  .breakdown dl.decision dt {
+    @apply text-muted;
+  }
+  .breakdown dl.decision dd {
+    @apply mb-1;
+  }
+  .breakdown dl.glossary {
+    @apply grid grid-cols-[minmax(8rem,12rem)_minmax(0,1fr)] gap-x-4;
+  }
+  .breakdown dl.glossary dt {
+    @apply border-t border-line py-2.5 font-semibold;
+  }
+  .breakdown dl.glossary dd {
+    @apply border-t border-line py-2.5;
+  }
+
+  /* The block you resume at carries data-resume for a few seconds. */
+  [data-block] {
+    @apply rounded-sm transition-colors duration-700;
+  }
+  [data-resume] {
+    background: color-mix(in srgb, var(--signal) 12%, transparent);
+  }
+
+  /* The article sheet sits on ruled paper, like the Swiss Design Awards open-call panel. */
+  .ruled {
+    background-image: repeating-linear-gradient(transparent 0 19px, var(--line) 19px 20px);
+  }
+}

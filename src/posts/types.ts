@@ -1,6 +1,7 @@
 export type Verdict = 'Must read' | 'Worth reading' | 'Skim' | 'Skip'
 
-export type Sort = 'score' | 'date'
+/** `blog` groups the list by blog, best posts first; the others are flat lists. */
+export type Sort = 'blog' | 'score' | 'date'
 
 export interface Mechanism {
   name: string

@@ -27,13 +27,15 @@ export const MUST_READ_MIN = 8.5
 export const LIST_DEFAULTS: ListSearch = {
   blogs: [],
   min: 7,
-  sort: 'score',
+  sort: 'blog',
   q: '',
   hideRead: false,
 }
 
 export const LIST_CONFIG = {
   pageSize: 16,
+  /** Posts shown under each blog in the by-blog view. */
+  perBlog: 4,
   searchDebounceMs: 120,
   /** How far below the viewport the next page starts loading. */
   loadAheadPx: 800,

@@ -14,9 +14,11 @@ export const Route = createFileRoute('/posts/$postId')({
     meta: [{ title: loaderData ? `${loaderData.title} | Anurag's Read` : "Anurag's Read" }],
   }),
   notFoundComponent: () => (
-    <main>
-      <h1>Post not found</h1>
-      <Link to="/">Reading list</Link>
+    <main class="mx-auto max-w-[980px] px-4 pt-16 sm:px-6">
+      <h1 class="text-[40px] leading-none font-medium tracking-[-0.035em]">Post not found</h1>
+      <Link to="/" class="mt-6 inline-block text-sm hover:text-signal">
+        ← Reading list
+      </Link>
     </main>
   ),
   component: Article,
@@ -67,9 +69,9 @@ const sectionsFor = (post: Post): ArticleSection[] => {
         () => (
           <For each={mechanisms}>
             {(m, i) => (
-              <article id={m.id}>
+              <article id={m.id} class="scroll-mt-20">
                 <h3 {...BLOCK}>
-                  {String(i() + 1).padStart(2, '0')} {m.name}
+                  <span class="text-signal">{String(i() + 1).padStart(2, '0')}</span> {m.name}
                 </h3>
                 <Prose sentences={m.detail} per={4} />
               </article>
@@ -81,7 +83,7 @@ const sectionsFor = (post: Post): ArticleSection[] => {
       ...section('s-dec', 'Design decisions', deep.decisions.length, () => (
         <For each={deep.decisions}>
           {(d) => (
-            <dl {...BLOCK}>
+            <dl {...BLOCK} class="decision">
               <dt>Chose</dt>
               <dd>{d.choice}</dd>
               <Show when={d.rejected}>
@@ -100,7 +102,7 @@ const sectionsFor = (post: Post): ArticleSection[] => {
       ...section('s-fail', 'Failures and limits', deep.failures.length, () => <Marks items={deep.failures} />),
       ...section('s-les', 'Lessons you can use', deep.lessons.length, () => <Marks items={deep.lessons} />),
       ...section('s-glo', 'Glossary', deep.glossary.length, () => (
-        <dl>
+        <dl class="glossary">
           <For each={deep.glossary}>
             {(g) => (
               <>
@@ -222,75 +224,101 @@ function Article() {
   )
 
   return (
-    <div data-verdict={post().verdict}>
-      <nav ref={topBar} aria-label="Article">
-        <button type="button" onClick={goBack}>
-          Reading list
-        </button>
-        <span>
-          {post().company} / {post().title}
-        </span>
-        <a href={post().url} target="_blank" rel="noopener">
-          Read the original
-        </a>
-      </nav>
-
-      <Show when={headings().length > 1}>
-        <nav aria-label="On this page">
-          <For each={headings()}>
-            {(h) => (
-              <a
-                href={`#${h.id}`}
-                data-sub={sections().every((s) => s.id !== h.id) || undefined}
-                aria-current={active() === h.id ? 'location' : undefined}
-                onClick={(e) => {
-                  e.preventDefault()
-                  jumpTo(h.id)
-                }}
-              >
-                {h.title}
-              </a>
-            )}
-          </For>
+    <div data-verdict={post().verdict} class="ruled min-h-dvh px-0 sm:px-6 sm:py-10">
+      <article class="mx-auto max-w-[980px] bg-paper px-4 pb-12 sm:border sm:border-ink sm:px-10">
+        <nav
+          ref={topBar}
+          aria-label="Article"
+          class="sticky top-0 z-10 -mx-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-4 border-b border-line bg-paper px-4 py-3 text-sm sm:-mx-10 sm:px-10"
+        >
+          <button type="button" class="cursor-pointer hover:text-signal" onClick={goBack}>
+            ← Reading list
+          </button>
+          <span class="truncate text-center text-muted">
+            {post().company} / {post().title}
+          </span>
+          <a href={post().url} target="_blank" rel="noopener" class="hover:text-signal">
+            Read the original ↗
+          </a>
         </nav>
-      </Show>
 
-      <div ref={body}>
-        <header>
-          <p>
-            {formatScore(post().score)}/10 {post().verdict}
-          </p>
-          <h1 {...BLOCK}>{post().title}</h1>
-          <p>
-            <span>{post().company}</span> <time datetime={post().published}>{formatDate(post().published)}</time>
-            <Show when={post().minutes}> {post().minutes} min original</Show>
-            <Show when={post().level}> {post().level}</Show>
-          </p>
-          <Show when={post().why}>
-            <p {...BLOCK}>{post().why}</p>
-          </Show>
-          <Show when={post().topics.length}>
-            <ul>
-              <For each={post().topics}>{(topic) => <li>{topic}</li>}</For>
-            </ul>
-          </Show>
-        </header>
+        <div ref={body}>
+          <header class="pt-8 pb-10 sm:pt-12">
+            <h1
+              {...BLOCK}
+              class="text-[40px] leading-[1.02] font-medium tracking-[-0.035em] underline decoration-[3px] underline-offset-[10px] sm:text-[clamp(44px,6vw,76px)]"
+            >
+              {post().title}
+            </h1>
+            <p class="mt-6 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
+              <span class="font-semibold" classList={{ 'text-signal': post().verdict === 'Must read', 'text-ink': post().verdict !== 'Must read' }}>
+                {formatScore(post().score)} {post().verdict}
+              </span>
+              <span>{post().company}</span>
+              <time datetime={post().published}>{formatDate(post().published)}</time>
+              <Show when={post().minutes}>
+                <span>{post().minutes} min original</span>
+              </Show>
+              <Show when={post().level}>
+                <span>{post().level}</span>
+              </Show>
+            </p>
+            <Show when={post().why}>
+              <p {...BLOCK} class="mt-6 max-w-[36ch] text-[22px] leading-[1.25] font-medium tracking-[-0.01em] sm:text-[24px]">
+                {post().why}
+              </p>
+            </Show>
+            <Show when={post().topics.length}>
+              <ul class="mt-4 flex flex-wrap gap-x-3 text-[13px] text-muted">
+                <For each={post().topics}>{(topic) => <li>{topic}</li>}</For>
+              </ul>
+            </Show>
+          </header>
 
-        <For each={sections()}>
-          {(s) => (
-            <section id={s.id}>
-              <h2 {...BLOCK}>{s.title}</h2>
-              {s.body()}
-            </section>
-          )}
-        </For>
+          <div class="grid grid-cols-1 gap-x-10 md:grid-cols-[200px_minmax(0,1fr)]">
+            <Show when={headings().length > 1} fallback={<div />}>
+              <nav aria-label="On this page" class="mb-10 self-start text-sm md:sticky md:top-20 md:mb-0">
+                <For each={headings()}>
+                  {(h) => (
+                    <a
+                      href={`#${h.id}`}
+                      data-sub={sections().every((s) => s.id !== h.id) || undefined}
+                      aria-current={active() === h.id ? 'location' : undefined}
+                      class="block border-t border-line py-1.5 text-muted hover:text-ink aria-[current=location]:text-ink data-sub:hidden data-sub:pl-3 data-sub:text-[13px] md:data-sub:block"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        jumpTo(h.id)
+                      }}
+                    >
+                      {h.title}
+                      <Show when={active() === h.id}>
+                        <span aria-hidden="true" class="ml-1.5 inline-block size-1.5 rounded-full bg-signal align-middle" />
+                      </Show>
+                    </a>
+                  )}
+                </For>
+              </nav>
+            </Show>
 
-        <Show when={!hasBreakdown()}>
-          <p>The detailed breakdown for this post is still being written.</p>
-        </Show>
-      </div>
+            <div class="breakdown">
+              <For each={sections()}>
+                {(s) => (
+                  <section id={s.id}>
+                    <h2 {...BLOCK}>{s.title}</h2>
+                    {s.body()}
+                  </section>
+                )}
+              </For>
 
-      <SiteFooter />
+              <Show when={!hasBreakdown()}>
+                <p class="text-muted">The detailed breakdown for this post is still being written.</p>
+              </Show>
+            </div>
+          </div>
+        </div>
+
+        <SiteFooter />
+      </article>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 # Anurag's Read
 
-A reading list of engineering blog posts, scored 0 to 10, with a deep breakdown of each post. Built with TanStack Start and Solid. The pages are unstyled on purpose; `src/styles.css` only loads Tailwind.
+A reading list of engineering blog posts, scored 0 to 10, with a deep breakdown of each post. Built with TanStack Start and Solid, styled with Tailwind in a Swiss index layout: one typeface (Inter Tight), one red for must-reads, ruled lists. Colour tokens live in `src/styles.css` and follow the system light or dark setting. `design/` holds the research and drafts the layout came from (draft 10).
 
 ```bash
 bun install
@@ -16,11 +16,11 @@ src/posts/catalog.ts       Reads and normalizes data/posts.json (server only)
 src/posts/server.ts        getPosts and getPost server functions
 src/posts/constants.ts     Blogs, verdict bands, list and reader tuning values
 src/reader/storage.ts      Read marks and reading positions in localStorage
-src/routes/index.tsx       Reading list: blog filter, search, min score, sort, hide read, infinite scroll
+src/routes/index.tsx       Reading list: by-blog index (default), top scored or newest, blog filter, search, min score, hide read, infinite scroll
 src/routes/posts.$postId.tsx  Article: breakdown sections, "On this page" scroll spy, resume position
 ```
 
-List filters live in the URL (`/?blogs=["Netflix"]&min=8.5&sort=date`), so the back button and shared links keep them. Readable article blocks carry `data-block`. The block you resume at gets `data-resume` for 5 seconds, so a stylesheet can highlight it.
+List filters live in the URL (`/?blogs=["Netflix"]&min=8.5&sort=date`; `sort` is `blog`, `score` or `date`, and `blog` is the default), so the back button and shared links keep them. Readable article blocks carry `data-block`. The block you resume at gets `data-resume` for 5 seconds, so a stylesheet can highlight it.
 
 ## Data
 
