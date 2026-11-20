@@ -3,7 +3,6 @@
  * judged: 38iii kept on the header, where each grey blog name is the filter button for that blog and turns ink when picked
  * finish-review: subagent · fix · 5 findings · 5 resolved
  * built: the project · redesign: polish · v2.0.0 */
-/* Hallmark · dismissed 11 · the two hover scale(1.15) rules are one min score slider thumb, written once for WebKit and once for Firefox */
 /* Hallmark · answered F11 · the 3px underline under the article title is the Swiss Design Awards signature this design copies, and at 76px it reads thin */
 @import 'tailwindcss';
 
@@ -104,41 +103,6 @@
 }
 
 @layer components {
-  /* Breakdown sections are generated markup, so their type is set here rather than per element. */
-  .breakdown section {
-    @apply mb-10 scroll-mt-20;
-  }
-  .breakdown h2 {
-    @apply mb-3 border-t border-ink pt-2 text-sm font-medium text-muted;
-  }
-  .breakdown h3 {
-    @apply mt-6 mb-2 text-[19px] leading-tight font-semibold;
-  }
-  .breakdown p {
-    @apply mb-3 max-w-[66ch] text-[17px] leading-[1.6];
-  }
-  .breakdown ul li {
-    @apply border-t border-line py-2.5 text-[17px] leading-[1.5] last:border-b;
-  }
-  .breakdown dl.decision {
-    @apply grid grid-cols-[7.5rem_minmax(0,1fr)] border-t border-line py-2 text-[15px] leading-[1.45] last-of-type:border-b;
-  }
-  .breakdown dl.decision dt {
-    @apply text-muted;
-  }
-  .breakdown dl.decision dd {
-    @apply mb-1;
-  }
-  .breakdown dl.glossary {
-    @apply grid grid-cols-[minmax(8rem,12rem)_minmax(0,1fr)] gap-x-4;
-  }
-  .breakdown dl.glossary dt {
-    @apply border-t border-line py-2.5 font-semibold;
-  }
-  .breakdown dl.glossary dd {
-    @apply border-t border-line py-2.5;
-  }
-
   /* The block you resume at carries data-resume for a few seconds. */
   [data-block] {
     @apply rounded-sm;
@@ -169,95 +133,6 @@
       @starting-style {
         transform: none;
       }
-    }
-  }
-
-  /* Min score slider: a 2px rule like the page's hairlines, ink up to the value, a small ink thumb.
-     Red stays reserved for must-read scores; it only appears here as the focus ring. */
-  .range {
-    --fill: 0%;
-    appearance: none;
-    height: 20px;
-    background: transparent;
-    cursor: pointer;
-  }
-  .range::-webkit-slider-runnable-track {
-    height: 2px;
-    border-radius: 1px;
-    background: linear-gradient(to right, var(--ink) var(--fill), var(--line) var(--fill));
-  }
-  .range::-moz-range-track {
-    height: 2px;
-    border-radius: 1px;
-    background: var(--line);
-  }
-  .range::-moz-range-progress {
-    height: 2px;
-    border-radius: 1px;
-    background: var(--ink);
-  }
-  .range::-webkit-slider-thumb {
-    appearance: none;
-    width: 14px;
-    height: 14px;
-    margin-top: -6px;
-    border: 0;
-    border-radius: 50%;
-    background: var(--ink);
-    box-shadow: 0 0 0 3px var(--paper);
-    transition: transform 160ms var(--ease-snap);
-  }
-  .range::-moz-range-thumb {
-    width: 14px;
-    height: 14px;
-    border: 0;
-    border-radius: 50%;
-    background: var(--ink);
-    box-shadow: 0 0 0 3px var(--paper);
-    transition: transform 160ms var(--ease-snap);
-  }
-  .range:active::-webkit-slider-thumb {
-    transform: scale(1.15);
-  }
-  .range:active::-moz-range-thumb {
-    transform: scale(1.15);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .range:hover::-webkit-slider-thumb {
-      transform: scale(1.15);
-    }
-    .range:hover::-moz-range-thumb {
-      transform: scale(1.15);
-    }
-  }
-  .range:focus-visible {
-    outline: none;
-  }
-  .range:focus-visible::-webkit-slider-thumb {
-    box-shadow:
-      0 0 0 3px var(--paper),
-      0 0 0 5px var(--signal);
-  }
-  .range:focus-visible::-moz-range-thumb {
-    box-shadow:
-      0 0 0 3px var(--paper),
-      0 0 0 5px var(--signal);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    /* Vendor pseudo-elements sit in separate rules: one unknown selector voids a whole list. */
-    .range::-webkit-slider-thumb {
-      transition: none;
-    }
-    .range::-moz-range-thumb {
-      transition: none;
-    }
-    .range:hover::-webkit-slider-thumb,
-    .range:active::-webkit-slider-thumb {
-      transform: none;
-    }
-    .range:hover::-moz-range-thumb,
-    .range:active::-moz-range-thumb {
-      transform: none;
     }
   }
 

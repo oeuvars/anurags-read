@@ -1,7 +1,11 @@
 import { Link, createFileRoute, useCanGoBack, useNavigate, useRouter } from '@tanstack/solid-router'
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
 import type { JSX } from 'solid-js'
-import SiteFooter from '../components/SiteFooter'
+import { SiteFooter } from '../components/site-footer'
+import { Button } from '../components/ui/button'
+import { Stack } from '../components/ui/stack'
+import { Table, TableBody, TableCell, TableHead, TableRow } from '../components/ui/table'
+import { Typography } from '../components/ui/typography'
 import { formatDate, formatScore } from '../posts/format'
 import { getPost } from '../posts/server'
 import type { Post } from '../posts/types'
@@ -15,7 +19,9 @@ export const Route = createFileRoute('/posts/$postId')({
   }),
   notFoundComponent: () => (
     <main class="mx-auto max-w-[980px] px-4 pt-16 sm:px-6">
-      <h1 class="text-[40px] leading-none font-medium tracking-[-0.035em]">Post not found</h1>
+      <Typography as="h1" variant="display" class="leading-none sm:text-[40px]">
+        Post not found
+      </Typography>
       <Link to="/" class="mt-6 inline-block text-sm hover:text-signal">
         Reading list
       </Link>
@@ -40,12 +46,26 @@ const Prose = (props: { sentences: string[]; per?: number }) => {
     Array.from({ length: Math.ceil(props.sentences.length / per()) }, (_, i) =>
       props.sentences.slice(i * per(), (i + 1) * per()).join(' '),
     )
-  return <For each={paragraphs()}>{(paragraph) => <p {...BLOCK_ATTRS}>{paragraph}</p>}</For>
+  return (
+    <For each={paragraphs()}>
+      {(paragraph) => (
+        <Typography {...BLOCK_ATTRS} variant="prose" class="mb-3">
+          {paragraph}
+        </Typography>
+      )}
+    </For>
+  )
 }
 
 const Marks = (props: { items: string[] }) => (
-  <ul>
-    <For each={props.items}>{(item) => <li {...BLOCK_ATTRS}>{item}</li>}</For>
+  <ul class="border-b border-line">
+    <For each={props.items}>
+      {(item) => (
+        <Typography {...BLOCK_ATTRS} as="li" variant="prose" class="max-w-none border-t border-line py-2.5 leading-[1.5]">
+          {item}
+        </Typography>
+      )}
+    </For>
   </ul>
 )
 
@@ -67,9 +87,9 @@ const sectionsFor = (post: Post): ArticleSection[] => {
           <For each={mechanisms}>
             {(m, i) => (
               <article id={m.id} class="scroll-mt-20">
-                <h3 {...BLOCK_ATTRS}>
+                <Typography {...BLOCK_ATTRS} as="h3" variant="title" class="mt-6 mb-2 leading-tight">
                   {String(i() + 1).padStart(2, '0')} {m.name}
-                </h3>
+                </Typography>
                 <Prose sentences={m.detail} per={4} />
               </article>
             )}
@@ -78,37 +98,50 @@ const sectionsFor = (post: Post): ArticleSection[] => {
         mechanisms,
       ),
       ...section('s-dec', 'Design decisions', deep.decisions.length, () => (
-        <For each={deep.decisions}>
-          {(d) => (
-            <dl {...BLOCK_ATTRS} class="decision">
-              <dt>Chose</dt>
-              <dd>{d.choice}</dd>
-              <Show when={d.rejected}>
-                <dt>Instead of</dt>
-                <dd>{d.rejected}</dd>
-              </Show>
-              <Show when={d.why}>
-                <dt>Why</dt>
-                <dd>{d.why}</dd>
-              </Show>
-            </dl>
-          )}
-        </For>
+        // One body per decision: a rule above each, the rows inside it unruled.
+        <Table class="leading-[1.45]">
+          <For each={deep.decisions}>
+            {(d) => (
+              <TableBody {...BLOCK_ATTRS} class="border-t border-line [&>tr]:border-t-0 [&>tr:first-child>*]:pt-2 [&>tr:last-child>*]:pb-2">
+                <TableRow>
+                  <TableHead scope="row" class="w-30 py-0.5">Chose</TableHead>
+                  <TableCell class="py-0.5">{d.choice}</TableCell>
+                </TableRow>
+                <Show when={d.rejected}>
+                  <TableRow>
+                    <TableHead scope="row" class="w-30 py-0.5">Instead of</TableHead>
+                    <TableCell class="py-0.5">{d.rejected}</TableCell>
+                  </TableRow>
+                </Show>
+                <Show when={d.why}>
+                  <TableRow>
+                    <TableHead scope="row" class="w-30 py-0.5">Why</TableHead>
+                    <TableCell class="py-0.5">{d.why}</TableCell>
+                  </TableRow>
+                </Show>
+              </TableBody>
+            )}
+          </For>
+        </Table>
       )),
       ...section('s-num', 'Key numbers', deep.numbers.length, () => <Marks items={deep.numbers} />),
       ...section('s-fail', 'Failures and limits', deep.failures.length, () => <Marks items={deep.failures} />),
       ...section('s-les', 'Lessons you can use', deep.lessons.length, () => <Marks items={deep.lessons} />),
       ...section('s-glo', 'Glossary', deep.glossary.length, () => (
-        <dl class="glossary">
-          <For each={deep.glossary}>
-            {(g) => (
-              <>
-                <dt {...BLOCK_ATTRS}>{g.term}</dt>
-                <dd {...BLOCK_ATTRS}>{g.meaning}</dd>
-              </>
-            )}
-          </For>
-        </dl>
+        <Table class="border-b-0">
+          <TableBody>
+            <For each={deep.glossary}>
+              {(g) => (
+                <TableRow {...BLOCK_ATTRS}>
+                  <TableHead scope="row" class="w-48 min-w-32 py-2.5 pr-4 font-semibold text-ink">
+                    {g.term}
+                  </TableHead>
+                  <TableCell class="py-2.5">{g.meaning}</TableCell>
+                </TableRow>
+              )}
+            </For>
+          </TableBody>
+        </Table>
       )),
     ]
   }
@@ -231,12 +264,12 @@ function Article() {
           aria-label="Article"
           class="sticky top-0 z-10 -mx-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-4 border-b border-line bg-paper px-4 py-3 text-sm sm:-mx-10 sm:px-10"
         >
-          <button type="button" class="cursor-pointer hover:text-signal" onClick={goBack}>
+          <Button variant="plain" onClick={goBack}>
             Reading list
-          </button>
-          <span class="truncate text-center text-muted">
+          </Button>
+          <Typography as="span" tone="muted" class="truncate text-center">
             {post().company} / {post().title}
-          </span>
+          </Typography>
           <a href={post().url} target="_blank" rel="noopener" class="hover:text-signal">
             Read the original
           </a>
@@ -244,7 +277,7 @@ function Article() {
 
         <div ref={body}>
           <header class="pt-8 pb-10 sm:pt-12">
-            <h1 {...BLOCK_ATTRS} class="text-[40px] leading-[1.02] font-medium tracking-[-0.035em] sm:text-[clamp(44px,6vw,76px)]">
+            <Typography {...BLOCK_ATTRS} as="h1" variant="display">
               <a
                 href={post().url}
                 target="_blank"
@@ -253,8 +286,8 @@ function Article() {
               >
                 {post().title}
               </a>
-            </h1>
-            <p class="mt-6 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted tabular-nums">
+            </Typography>
+            <Stack as="p" direction="row" wrap class="mt-6 gap-x-6 gap-y-1 text-sm text-muted tabular-nums">
               <span class="font-semibold" classList={{ 'text-signal': post().verdict === 'Must read', 'text-ink': post().verdict !== 'Must read' }}>
                 {formatScore(post().score)} {post().verdict}
               </span>
@@ -266,16 +299,16 @@ function Article() {
               <Show when={post().level}>
                 <span>{post().level}</span>
               </Show>
-            </p>
+            </Stack>
             <Show when={post().why}>
-              <p {...BLOCK_ATTRS} class="mt-6 max-w-[36ch] text-[22px] leading-[1.25] font-medium tracking-[-0.01em] sm:text-[24px]">
+              <Typography {...BLOCK_ATTRS} variant="lead" class="mt-6 max-w-[36ch]">
                 {post().why}
-              </p>
+              </Typography>
             </Show>
             <Show when={post().topics.length}>
-              <ul class="mt-4 flex flex-wrap gap-x-1.5 text-[13px] text-muted">
+              <Stack as="ul" direction="row" wrap class="mt-4 gap-x-1.5 text-[13px] text-muted">
                 <For each={post().topics}>{(topic) => <li class="not-last:after:content-[',']">{topic}</li>}</For>
-              </ul>
+              </Stack>
             </Show>
           </header>
 
@@ -301,18 +334,20 @@ function Article() {
               </nav>
             </Show>
 
-            <div class="breakdown">
+            <div>
               <For each={sections()}>
                 {(s) => (
-                  <section id={s.id}>
-                    <h2 {...BLOCK_ATTRS}>{s.title}</h2>
+                  <section id={s.id} class="mb-10 scroll-mt-20">
+                    <Typography {...BLOCK_ATTRS} as="h2" variant="small" tone="muted" class="mb-3 border-t border-ink pt-2 font-medium">
+                      {s.title}
+                    </Typography>
                     {s.body()}
                   </section>
                 )}
               </For>
 
               <Show when={!hasBreakdown()}>
-                <p class="text-muted">The detailed breakdown for this post is still being written.</p>
+                <Typography tone="muted">The detailed breakdown for this post is still being written.</Typography>
               </Show>
             </div>
           </div>

@@ -1,20 +1,21 @@
 import { Link, createFileRoute, stripSearchParams, useNavigate } from '@tanstack/solid-router'
 import type { SearchSchemaInput } from '@tanstack/solid-router'
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
-import SiteFooter from '../components/SiteFooter'
-import { LIST_CONFIG, LIST_DEFAULTS, MUST_READ_MIN, SOURCES } from '../posts/constants'
+import { SiteFooter } from '../components/site-footer'
+import { Button, buttonVariants } from '../components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/ui/collapsible'
+import { Slider, SliderFill, SliderLabel, SliderThumb, SliderTrack, SliderValueLabel } from '../components/ui/slider'
+import { Stack } from '../components/ui/stack'
+import { Table, TableBody, TableCell, TableRow } from '../components/ui/table'
+import { TextField, TextFieldInput, TextFieldLabel } from '../components/ui/text-field'
+import { Toggle } from '../components/ui/toggle'
+import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group'
+import { Typography } from '../components/ui/typography'
+import { LIST_CONFIG, LIST_DEFAULTS, MUST_READ_MIN, SORT_OPTIONS, SOURCES } from '../posts/constants'
 import { formatDate, formatScore, formatYear } from '../posts/format'
 import { getPosts } from '../posts/server'
-import type { ListSearch, PostSummary, Sort } from '../posts/types'
+import type { ListSearch, PostSummary } from '../posts/types'
 import { loadReadMarks, readMarks, toggleRead } from '../reader/storage'
-
-const SORTS: ReadonlyArray<{ sort: Sort; label: string }> = [
-  { sort: 'blog', label: 'By blog' },
-  { sort: 'score', label: 'Top scored' },
-  { sort: 'date', label: 'Newest' },
-]
-
-const TOGGLE = 'cursor-pointer whitespace-nowrap text-muted hover:text-ink aria-pressed:text-ink'
 
 export const Route = createFileRoute('/')({
   // The SearchSchemaInput input type makes every param optional on links to "/"; values are still unchecked URL input.
@@ -24,7 +25,7 @@ export const Route = createFileRoute('/')({
       : LIST_DEFAULTS.blogs,
     min:
       typeof search.min === 'number' && search.min >= 0 && search.min <= 10 ? search.min : LIST_DEFAULTS.min,
-    sort: SORTS.find((s) => s.sort === search.sort)?.sort ?? LIST_DEFAULTS.sort,
+    sort: SORT_OPTIONS.find((s) => s.sort === search.sort)?.sort ?? LIST_DEFAULTS.sort,
     q: typeof search.q === 'string' ? search.q : LIST_DEFAULTS.q,
     hideRead: search.hideRead === true,
   }),
@@ -110,101 +111,91 @@ function ReadingList() {
   return (
     <div class="mx-auto max-w-[1360px] px-4 pt-[22px] sm:px-6">
       <header class="grid grid-cols-1 items-start gap-x-6 gap-y-5 md:grid-cols-2 lg:grid-cols-4">
-        <Link to="/" class="flex items-center gap-2.5 text-[28px] leading-none font-semibold tracking-[-0.02em]">
-          <span aria-hidden="true" class="size-[22px] shrink-0 rounded-full bg-signal" />
-          Anurag’s Read
+        <Link to="/" class="w-fit">
+          <Stack as="span" direction="row" align="center" gap="2.5">
+            <span aria-hidden="true" class="size-[22px] shrink-0 rounded-full bg-signal" />
+            <Typography as="span" variant="brand">
+              Anurag’s Read
+            </Typography>
+          </Stack>
         </Link>
 
-        <div class="text-[24px] leading-[1.15] font-semibold tracking-[-0.02em] text-muted sm:text-[28px] sm:leading-[1.12] md:order-last md:col-span-2 lg:order-none">
+        <Typography as="div" variant="headline" tone="muted" class="md:order-last md:col-span-2 lg:order-none">
           <h1 class="inline">
-            <button
-              type="button"
-              class="cursor-pointer text-ink hover:text-signal"
-              onClick={() => update({ min: MUST_READ_MIN, sort: 'score' }).then(scrollToList)}
-            >
+            <Button variant="plain" onClick={() => update({ min: MUST_READ_MIN, sort: 'score' }).then(scrollToList)}>
               {mustReads()} must-reads
-            </button>{' '}
+            </Button>{' '}
             across {SOURCES.length} engineering blogs:
           </h1>{' '}
           <span role="group" aria-label="Blogs">
             <For each={SOURCES}>
               {(source, i) => (
                 <>
-                  <button
-                    type="button"
-                    class={TOGGLE}
-                    aria-pressed={search().blogs.includes(source.company)}
-                    onClick={() => toggleBlog(source.company)}
+                  <Toggle
+                    pressed={search().blogs.includes(source.company)}
+                    onChange={() => toggleBlog(source.company)}
                   >
                     {source.company}
-                  </button>
+                  </Toggle>
                   {i() < SOURCES.length - 1 ? ', ' : '.'}
                 </>
               )}
             </For>
           </span>
-        </div>
+        </Typography>
 
-        <section aria-label="Filters" class="flex flex-col gap-1.5 text-sm md:items-end md:text-right lg:col-start-4">
-          <input
-            type="search"
-            placeholder="Search"
-            aria-label="Search posts"
-            class="w-full border-b border-line bg-transparent py-1 placeholder:text-muted focus:border-ink md:max-w-[240px] md:text-right"
-            value={untrack(() => search().q)}
-            onInput={(e) => {
-              const q = e.currentTarget.value
+        <Stack as="section" aria-label="Filters" gap="1.5" class="text-sm md:items-end md:text-right lg:col-start-4">
+          <TextField
+            class="w-full md:max-w-[240px]"
+            defaultValue={untrack(() => search().q)}
+            onChange={(q) => {
               clearTimeout(searchTimer)
               searchTimer = setTimeout(() => update({ q }), LIST_CONFIG.searchDebounceMs)
             }}
-          />
-          <div role="group" aria-label="Sort" class="flex flex-wrap gap-x-3 gap-y-1.5 md:flex-col md:items-end">
-            <For each={SORTS}>
-              {(option) => (
-                <button
-                  type="button"
-                  class={TOGGLE}
-                  aria-pressed={search().sort === option.sort}
-                  onClick={() => update({ sort: option.sort })}
-                >
-                  {option.label}
-                </button>
-              )}
-            </For>
-          </div>
-          <label class="flex items-center gap-2 text-muted">
-            Min score
-            <input
-              type="range"
-              min="0"
-              max="10"
-              step="0.5"
-              class="range w-28"
-              style={{ '--fill': `${search().min * 10}%` }}
-              value={search().min}
-              onInput={(e) => update({ min: Number(e.currentTarget.value) })}
-            />
-            <output class="w-7 text-ink tabular-nums">{formatScore(search().min)}</output>
-          </label>
-          <button
-            type="button"
-            class={TOGGLE}
-            aria-pressed={search().hideRead}
-            onClick={() => update({ hideRead: !search().hideRead })}
           >
+            <TextFieldLabel class="sr-only">Search posts</TextFieldLabel>
+            <TextFieldInput type="search" placeholder="Search" class="md:text-right" />
+          </TextField>
+          <ToggleGroup
+            aria-label="Sort"
+            value={search().sort}
+            // A sort is always picked: pressing the current one again keeps it.
+            onChange={(sort) => {
+              const option = SORT_OPTIONS.find((o) => o.sort === sort)
+              if (option) update({ sort: option.sort })
+            }}
+            class="flex-wrap gap-x-3 gap-y-1.5 md:flex-col md:items-end"
+          >
+            <For each={SORT_OPTIONS}>{(option) => <ToggleGroupItem value={option.sort}>{option.label}</ToggleGroupItem>}</For>
+          </ToggleGroup>
+          <Slider
+            minValue={0}
+            maxValue={10}
+            step={0.5}
+            value={[search().min]}
+            onChange={([min]) => min !== undefined && update({ min })}
+            getValueLabel={({ values }) => formatScore(values[0] ?? 0)}
+            class="gap-2"
+          >
+            <SliderLabel>Min score</SliderLabel>
+            <SliderTrack class="w-28">
+              <SliderFill />
+              <SliderThumb />
+            </SliderTrack>
+            <SliderValueLabel class="w-7" />
+          </Slider>
+          <Toggle pressed={search().hideRead} onChange={(hideRead) => update({ hideRead })}>
             Hide read
-          </button>
+          </Toggle>
           <Show when={search().blogs.length}>
-            <button type="button" class={TOGGLE} onClick={() => update({ blogs: [] })}>
-              All blogs
-            </button>
+            <Button onClick={() => update({ blogs: [] })}>All blogs</Button>
           </Show>
           <Show when={posts().length}>
-            <p class="text-muted tabular-nums">
+            <Typography tone="muted" numeric>
               {rows().length} of {posts().length} posts
-            </p>
+            </Typography>
           </Show>
-        </section>
+        </Stack>
       </header>
 
       <main class="pt-14 lg:pt-[90px]">
@@ -215,9 +206,9 @@ function ReadingList() {
         <Show
           when={rows().length}
           fallback={
-            <p class="border-t border-line py-4 text-muted">
+            <Typography tone="muted" class="border-t border-line py-4">
               {posts().length ? 'Nothing matches these filters' : 'No posts yet'}
-            </p>
+            </Typography>
           }
         >
           <Show
@@ -232,21 +223,22 @@ function ReadingList() {
               <For each={[...groups()]}>
                 {([company, group]) => (
                   <section aria-label={company}>
-                    <h3 class="flex justify-between pb-2 text-[13px] font-medium text-muted">
+                    <Typography as="h3" variant="caption" tone="muted" class="flex justify-between pb-2 font-medium">
                       <span>{company}</span>
                       <span class="tabular-nums">{group.length}</span>
-                    </h3>
-                    <ol class="border-b border-line">
-                      <For each={group.slice(0, LIST_CONFIG.perBlog)}>{(post) => <IndexRow post={post} />}</For>
-                    </ol>
+                    </Typography>
+                    <Table>
+                      <TableBody>
+                        <For each={group.slice(0, LIST_CONFIG.perBlog)}>{(post) => <IndexRow post={post} />}</For>
+                      </TableBody>
+                    </Table>
                     <Show when={group.length > LIST_CONFIG.perBlog}>
-                      <button
-                        type="button"
-                        class="cursor-pointer pt-1.5 text-[13px] text-muted hover:text-ink"
+                      <Button
+                        class="pt-1.5 text-[13px]"
                         onClick={() => update({ blogs: [company], sort: 'score' }).then(scrollToList)}
                       >
                         See all {group.length}
-                      </button>
+                      </Button>
                     </Show>
                   </section>
                 )}
@@ -255,18 +247,18 @@ function ReadingList() {
           </Show>
         </Show>
 
-        <div
+        <Stack
           ref={sentinel}
+          direction="row"
+          justify="between"
           hidden={search().sort === 'blog' || shown().length >= rows().length}
-          class="flex justify-between py-4 text-[13px] text-muted"
+          class="py-4 text-[13px] text-muted"
         >
           <span>
             Showing {shown().length} of {rows().length}
           </span>
-          <button type="button" class="cursor-pointer hover:text-ink" onClick={loadMore}>
-            Load more
-          </button>
-        </div>
+          <Button onClick={loadMore}>Load more</Button>
+        </Stack>
 
         <SiteFooter />
       </main>
@@ -274,32 +266,33 @@ function ReadingList() {
   )
 }
 
-/** One line in the by-blog view: score, title, year. */
+/** One row in the by-blog view: score, title, year. The title's link covers the whole row. */
 function IndexRow(props: { post: PostSummary }) {
   return (
-    <li class="border-t border-line">
-      <Link
-        to="/posts/$postId"
-        params={{ postId: props.post.id }}
-        class="grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-baseline gap-2.5 py-[7px] hover:text-signal"
-        classList={{ 'text-muted': !!readMarks()[props.post.id] }}
+    <TableRow class="relative hover:text-signal" classList={{ 'text-muted': !!readMarks()[props.post.id] }}>
+      <TableCell
+        class="w-9 pr-2.5 font-semibold tabular-nums"
+        classList={{ 'text-signal': props.post.verdict === 'Must read' }}
       >
-        <span class="font-semibold tabular-nums" classList={{ 'text-signal': props.post.verdict === 'Must read' }}>
-          {formatScore(props.post.score)}
-        </span>
-        <span>{props.post.title}</span>
-        <time datetime={props.post.published} class="text-[13px] text-muted tabular-nums">
+        {formatScore(props.post.score)}
+      </TableCell>
+      <TableCell class="py-[7px] pr-2.5">
+        <Link to="/posts/$postId" params={{ postId: props.post.id }} class="after:absolute after:inset-0">
+          {props.post.title}
+        </Link>
+      </TableCell>
+      <TableCell class="w-px text-right whitespace-nowrap">
+        <Typography as="time" datetime={props.post.published} variant="caption" tone="muted" numeric>
           {formatYear(props.post.published)}
-        </time>
-      </Link>
-    </li>
+        </Typography>
+      </TableCell>
+    </TableRow>
   )
 }
 
 function PostRow(props: { post: PostSummary }) {
   const [summaryOpen, setSummaryOpen] = createSignal(false)
   const isRead = () => !!readMarks()[props.post.id]
-  const action = 'cursor-pointer text-muted underline decoration-line underline-offset-4 hover:text-ink'
 
   return (
     <li
@@ -307,12 +300,12 @@ function PostRow(props: { post: PostSummary }) {
       data-read={isRead() || undefined}
       class="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-6 border-t border-line py-4 lg:grid-cols-4"
     >
-      <p class="font-semibold tabular-nums">
+      <Typography class="font-semibold" numeric>
         <span classList={{ 'text-signal': props.post.verdict === 'Must read' }}>{formatScore(props.post.score)}</span>
         <span class="sr-only">{props.post.verdict}</span>
-      </p>
-      <div class="lg:col-span-2">
-        <h3 class="text-[19px] leading-[1.2] font-semibold tracking-[-0.01em]">
+      </Typography>
+      <Collapsible open={summaryOpen()} onOpenChange={setSummaryOpen} class="lg:col-span-2">
+        <Typography as="h3" variant="title">
           <Link
             to="/posts/$postId"
             params={{ postId: props.post.id }}
@@ -321,49 +314,41 @@ function PostRow(props: { post: PostSummary }) {
           >
             {props.post.title}
           </Link>
-        </h3>
+        </Typography>
         <Show when={props.post.why}>
-          <p class="mt-1.5 max-w-[62ch] text-muted">{props.post.why}</p>
+          <Typography tone="muted" class="mt-1.5 max-w-[62ch]">
+            {props.post.why}
+          </Typography>
         </Show>
         <Show when={props.post.topics.length}>
-          <ul class="mt-2 flex flex-wrap gap-x-1.5 text-[13px] text-muted">
+          <Stack as="ul" direction="row" wrap class="mt-2 gap-x-1.5 text-[13px] text-muted">
             <For each={props.post.topics}>{(topic) => <li class="not-last:after:content-[',']">{topic}</li>}</For>
-          </ul>
+          </Stack>
         </Show>
-        <div class="mt-2.5 flex gap-4 text-[13px]">
+        <Stack direction="row" gap="4" class="mt-2.5 text-[13px]">
           <Show when={props.post.summary.length}>
-            <button
-              type="button"
-              class={action}
-              aria-expanded={summaryOpen()}
-              onClick={() => setSummaryOpen((open) => !open)}
-            >
+            <CollapsibleTrigger class={buttonVariants({ variant: 'underline' })}>
               {summaryOpen() ? 'Hide summary' : 'Summarize'}
-            </button>
+            </CollapsibleTrigger>
           </Show>
-          <button type="button" class={action} aria-pressed={isRead()} onClick={() => toggleRead(props.post.id)}>
+          <Toggle variant="underline" pressed={isRead()} onChange={() => toggleRead(props.post.id)}>
             {isRead() ? 'Read' : 'Mark as read'}
-          </button>
-        </div>
-        <Show when={summaryOpen()}>
-          <ul class="enter mt-3 max-w-[66ch] border-b border-line">
-            <For each={props.post.summary}>{(sentence) => <li class="border-t border-line py-2">{sentence}</li>}</For>
-          </ul>
-        </Show>
-      </div>
-      <p class="col-start-2 mt-2 text-[13px] text-muted tabular-nums lg:col-start-auto lg:mt-0 lg:text-right">
+          </Toggle>
+        </Stack>
+        <CollapsibleContent as="ul" class="enter mt-3 max-w-[66ch] border-b border-line">
+          <For each={props.post.summary}>{(sentence) => <li class="border-t border-line py-2">{sentence}</li>}</For>
+        </CollapsibleContent>
+      </Collapsible>
+      <Stack as="p" class="col-start-2 mt-2 text-[13px] text-muted tabular-nums lg:col-start-auto lg:mt-0 lg:text-right">
         <span class="text-ink">{props.post.company}</span>
-        <br />
         <time datetime={props.post.published}>{formatDate(props.post.published)}</time>
         <Show when={props.post.minutes}>
-          <br />
-          {props.post.minutes} min
+          <span>{props.post.minutes} min</span>
         </Show>
         <Show when={props.post.level}>
-          <br />
-          {props.post.level}
+          <span>{props.post.level}</span>
         </Show>
-      </p>
+      </Stack>
     </li>
   )
 }

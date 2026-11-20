@@ -1,4 +1,4 @@
-import type { ListSearch } from './types'
+import type { ListSearch, Sort } from './types'
 
 export const SOURCES = [
   { company: 'Netflix', url: 'https://netflixtechblog.com/' },
@@ -23,6 +23,12 @@ export const VERDICT_BANDS = [
 ] as const
 
 export const MUST_READ_MIN = 8.5
+
+export const SORT_OPTIONS: ReadonlyArray<{ sort: Sort; label: string }> = [
+  { sort: 'blog', label: 'By blog' },
+  { sort: 'score', label: 'Top scored' },
+  { sort: 'date', label: 'Newest' },
+]
 
 export const LIST_DEFAULTS: ListSearch = {
   blogs: [],
