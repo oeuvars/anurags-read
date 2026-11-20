@@ -17,6 +17,8 @@ export const READER_CONFIG = {
   resumeGapPx: 28,
   /** Scroll slack that still counts as the bottom of the page, which marks the last heading current. */
   bottomSlackPx: 4,
+  /** After a click in the section index, how long the scroll spy waits for the page to arrive if `scrollend` never fires. */
+  jumpLockMs: 1200,
 }
 
 /** Events that mean the reader moved the page themselves, which stops the resume jump. */

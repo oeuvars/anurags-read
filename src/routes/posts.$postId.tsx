@@ -1,18 +1,20 @@
 import { Link, createFileRoute, useCanGoBack, useNavigate, useRouter } from '@tanstack/solid-router'
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from 'solid-js'
 import type { JSX } from 'solid-js'
+import { SiteBrand } from '../components/site-brand'
 import { SiteFooter } from '../components/site-footer'
-import { Button } from '../components/ui/button'
 import { Grid } from '../components/ui/grid'
 import { Stack } from '../components/ui/stack'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table'
 import { Typography } from '../components/ui/typography'
-import { scrollToStart } from '../lib/scroll'
-import { MAX_SCORE, VERDICT_BANDS } from '../posts/constants'
+import { BREAKPOINTS } from '../lib/constants'
+import { enterInOrder, growFromStart, isHydrating } from '../lib/motion'
+import { revealInRow, scrollToStart } from '../lib/scroll'
+import { MAX_SCORE } from '../posts/constants'
 import { formatDate, formatScore } from '../posts/format'
 import { getPost } from '../posts/server'
-import type { Post, Verdict } from '../posts/types'
-import { BLOCK_ATTRS } from '../reader/constants'
+import type { Post } from '../posts/types'
+import { BLOCK_ATTRS, READER_CONFIG } from '../reader/constants'
 import { reader } from '../reader'
 
 export const Route = createFileRoute('/posts/$postId')({
@@ -21,7 +23,7 @@ export const Route = createFileRoute('/posts/$postId')({
     meta: [{ title: loaderData ? `${loaderData.title} | Anurag’s Read` : 'Anurag’s Read' }],
   }),
   notFoundComponent: () => (
-    <Stack as="main" align="start" class="mx-auto max-w-280 px-4 pt-16 sm:px-10">
+    <Stack as="main" align="start" class="mx-auto max-w-340 px-4 pt-16 sm:px-6">
       <Typography as="h1" variant="display" class="leading-none sm:text-[40px]">
         Post not found
       </Typography>
@@ -83,60 +85,7 @@ const Marks = (props: { items: string[]; figures?: boolean }) => (
   </ul>
 )
 
-/** Where a score sits along the score line, as a CSS length. */
-const at = (score: number) => `${(score / MAX_SCORE) * 100}%`
-
-/** The score on a 0 to 10 line, the four verdict bands spaced under it, Must read always in red. */
-const ScoreLine = (props: { score: number; verdict: Verdict }) => {
-  const bands = VERDICT_BANDS.toReversed().map((band, i, all) => ({ ...band, max: all[i + 1]?.min ?? MAX_SCORE }))
-  const ticks = [...bands.map((band) => band.min), MAX_SCORE]
-  return (
-    <Stack as="figure" class="col-span-12 bg-paper px-6 py-4 max-sm:px-0">
-      {/* The drawing repeats what the caption says, so screen readers get the caption alone. */}
-      <Stack aria-hidden="true" class="relative mx-3 h-14">
-        <Typography as="span" variant="small" class="absolute top-0 -translate-x-1/2 font-semibold tabular-nums" style={{ left: at(props.score) }}>
-          {formatScore(props.score)}
-        </Typography>
-        <span class="absolute inset-x-0 top-8.5 h-px bg-ink" />
-        <For each={ticks}>
-          {(tick) => (
-            <>
-              <span class="absolute top-7 h-3.25 w-px bg-ink" style={{ left: at(tick) }} />
-              <Typography as="span" variant="caption" tone="muted" class="absolute top-10.5 -translate-x-1/2 tabular-nums" style={{ left: at(tick) }}>
-                {tick}
-              </Typography>
-            </>
-          )}
-        </For>
-        <span
-          class="absolute top-4.5 h-4.25 w-0.75 -translate-x-1/2"
-          classList={{ 'bg-signal': props.verdict === 'Must read', 'bg-ink': props.verdict !== 'Must read' }}
-          style={{ left: at(props.score) }}
-        />
-      </Stack>
-      <Stack as="figcaption" direction="row" class="mx-3 mt-1 text-[13px] text-muted">
-        <For each={bands}>
-          {(band) => (
-            <span
-              class="shrink-0 border-l border-line px-2 py-1 first:border-l-0 first:pl-0"
-              classList={{ 'font-semibold text-ink': band.verdict === props.verdict, 'text-signal': band.verdict === 'Must read' }}
-              style={{ width: at(band.max - band.min) }}
-            >
-              {band.verdict}
-            </span>
-          )}
-        </For>
-        <span class="sr-only">
-          {formatScore(props.score)} out of {MAX_SCORE}, in the {props.verdict} band.
-        </span>
-      </Stack>
-    </Stack>
-  )
-}
-
 const twoDigits = (n: number) => String(n).padStart(2, '0')
-
-const jumpTo = (id: string) => scrollToStart(document.getElementById(id))
 
 /** A breakdown section, or nothing when it has no content to show. */
 const section = ({ id, title, show, body }: Omit<ArticleSection, 'half'> & { show: number }) => (show ? [{ id, title, body }] : [])
@@ -235,9 +184,15 @@ function Article() {
   const navigate = useNavigate()
   const canGoBack = useCanGoBack()
   const [active, setActive] = createSignal<string>()
+  // A first load arrives as server HTML that is already painted; only a navigation inside the app animates in.
+  const animates = !isHydrating()
+  let page: HTMLDivElement | undefined
   let body: HTMLDivElement | undefined
   let index: HTMLDivElement | undefined
   let strip: HTMLDivElement | undefined
+  let meter: HTMLSpanElement | undefined
+  // While the page scrolls to a section picked in the index, the spy holds still instead of naming every section passed.
+  let jumping = false
 
   // A pair sits side by side only when both halves exist, so no section is left alone in half the width.
   const sections = createMemo(() => {
@@ -248,19 +203,30 @@ function Article() {
   })
   const hasBreakdown = () => !!post().deep?.architecture.length || !!post().brief?.approach.length
   const mustRead = () => post().verdict === 'Must read'
-  // The reason reads in two tones, as the reading list's header does: its first sentence in ink, the rest in grey.
-  const why = () => {
-    const [first, ...rest] = post().why.split(/(?<=\.)\s+/)
-    return { first, rest: rest.join(' ') }
-  }
+  // The header reads as one sentence in the reading list's two tones: the title in ink, the reason after it in grey.
+  const titleStop = () => (/[.?!]$/.test(post().title) ? '' : '.')
 
   // Going back keeps the list's filters and scroll position; a direct visit has no list to return to.
   const goBack = () => (canGoBack() ? router.history.back() : navigate({ to: '/' }))
   const onKey = (e: KeyboardEvent) => e.key === 'Escape' && goBack()
+  const onBrand = (e: MouseEvent) => {
+    if (!canGoBack()) return
+    e.preventDefault()
+    router.history.back()
+  }
+
+  const jumpTo = (id: string) => {
+    jumping = true
+    setActive(id)
+    const release = () => (jumping = false)
+    addEventListener('scrollend', release, { once: true })
+    setTimeout(release, READER_CONFIG.jumpLockMs)
+    scrollToStart(document.getElementById(id))
+  }
 
   const blocks = () => Array.from(body?.querySelectorAll<HTMLElement>('[data-block]') ?? [])
-  // The sticky section index is the top edge of the reading area once it has stuck.
-  const readingLine = () => Math.max(0, index?.getBoundingClientRect().bottom ?? 0)
+  // Below lg the index is a strip stuck to the top, and reading happens under it; from lg it is a column beside the text.
+  const readingLine = () => (matchMedia(BREAKPOINTS.lg).matches ? 0 : Math.max(0, index?.getBoundingClientRect().bottom ?? 0))
 
   // One reading session per article: scroll spy, saved position and resume. A new post id closes the old one.
   createEffect(
@@ -272,120 +238,117 @@ function Article() {
           blocks,
           readingLine,
           headingIds: () => sections().map((s) => s.id),
-          onActive: setActive,
+          onActive: (current) => !jumping && setActive(current),
         })
         onCleanup(() => session.close())
       },
     ),
   )
 
-  // On a narrow screen the index scrolls sideways; keep the current section's link in view.
+  // On a narrow screen the index scrolls sideways; bring the current section's link into view when it is off the edge.
   createEffect(() => {
-    const link = strip?.querySelector<HTMLElement>(`a[href="#${active()}"]`)
-    if (strip && link) strip.scrollTo({ left: link.offsetLeft - strip.offsetLeft })
+    const item = strip?.querySelector<HTMLElement>(`a[href="#${active()}"]`)
+    if (strip && item && !matchMedia(BREAKPOINTS.lg).matches) revealInRow({ row: strip, item })
   })
 
   onMount(() => {
     document.addEventListener('keydown', onKey)
     onCleanup(() => document.removeEventListener('keydown', onKey))
+    if (!animates) return
+    enterInOrder(Array.from(page?.querySelectorAll('[data-enter]') ?? []))
+    if (meter) growFromStart(meter)
   })
 
   return (
-    <Stack data-verdict={post().verdict} class="min-h-dvh">
-      <Stack as="nav" aria-label="Article" class="border-b border-line">
-        <Stack direction="row" align="center" justify="between" class="mx-auto min-h-12 w-full max-w-280 px-4 text-sm sm:px-10">
-          <Button variant="plain" onClick={goBack}>
-            Reading list
-          </Button>
-          <a href={post().url} target="_blank" rel="noopener" class="hover:text-signal">
+    <Stack ref={page} data-verdict={post().verdict} class="mx-auto max-w-340 px-4 pt-5.5 sm:px-6">
+      {/* The reading list's header, cell for cell: the brand, a two-tone sentence, and a right-aligned column. */}
+      <Grid as="header" colsMd={2} colsLg={4} class="items-start gap-x-6 gap-y-5">
+        <SiteBrand onClick={onBrand} />
+        <Typography data-enter as="div" variant="headline" tone="muted" class="md:order-last md:col-span-2 lg:order-0">
+          <Typography {...BLOCK_ATTRS} as="h1" class="inline">
+            <a href={post().url} target="_blank" rel="noopener" class="text-ink hover:text-signal">
+              {post().title}
+              {titleStop()}
+            </a>
+          </Typography>{' '}
+          <Show when={post().why}>
+            <Typography {...BLOCK_ATTRS} as="span">
+              {post().why}
+            </Typography>
+          </Show>
+        </Typography>
+        {/* The facts, set like the list's filter column; each label is for screen readers, the values speak for themselves. */}
+        <Stack data-enter gap="1.5" class="text-sm md:items-end md:text-right lg:col-start-4">
+          <Stack as="dl" gap="1.5" class="md:items-end">
+            <Stack direction="row" align="center" gap="2">
+              <Typography as="dt" tone="muted">
+                Score
+              </Typography>
+              <span aria-hidden="true" class="relative h-0.5 w-28 overflow-hidden rounded-[1px] bg-line">
+                <span
+                  ref={meter}
+                  class="absolute inset-y-0 left-0 origin-left rounded-[1px] bg-ink"
+                  style={{ width: `${(post().score / MAX_SCORE) * 100}%` }}
+                />
+              </span>
+              <Typography as="dd" class="w-7 font-semibold tabular-nums" classList={{ 'text-signal': mustRead() }}>
+                {formatScore(post().score)}
+              </Typography>
+            </Stack>
+            <Stack>
+              <dt class="sr-only">Verdict</dt>
+              <Typography as="dd" classList={{ 'text-signal': mustRead() }}>
+                {post().verdict}
+              </Typography>
+            </Stack>
+            <Stack>
+              <dt class="sr-only">Blog and date</dt>
+              <Typography as="dd" tone="muted">
+                {post().company}, <time datetime={post().published}>{formatDate(post().published)}</time>
+              </Typography>
+            </Stack>
+            <Stack>
+              <dt class="sr-only">Original length and level</dt>
+              <Typography as="dd" tone="muted">
+                {post().minutes} min, {post().level.toLowerCase()}
+              </Typography>
+            </Stack>
+            <Stack>
+              <dt class="sr-only">Topics</dt>
+              <Typography as="dd" tone="muted">
+                {post().topics.join(', ')}
+              </Typography>
+            </Stack>
+          </Stack>
+          <a href={post().url} target="_blank" rel="noopener" class="inline-block hover:text-signal">
             Read the original
           </a>
         </Stack>
-      </Stack>
+      </Grid>
 
-      <Stack as="main" ref={body} class="mx-auto w-full max-w-280 px-4 sm:px-10">
-        {/* The title block: the grid's 1px gap over the line colour draws the rules between its cells. */}
-        <Grid as="header" class="mt-10 grid-cols-12 gap-px border-y border-ink bg-line">
-          <Stack class="col-span-12 bg-paper p-6 max-sm:px-0 md:col-span-9">
-            <Typography {...BLOCK_ATTRS} as="h1" class="max-w-[20ch] text-[40px] leading-[1.02] font-medium tracking-[-0.035em] sm:text-[48px] lg:text-[56px]">
-              <a
-                href={post().url}
-                target="_blank"
-                rel="noopener"
-                class="underline decoration-[3px] underline-offset-[0.13em] hover:decoration-signal"
-              >
-                {post().title}
-              </a>
-            </Typography>
-          </Stack>
-          <Stack justify="end" class="col-span-12 bg-paper p-6 max-sm:px-0 md:col-span-3">
-            <Typography class="text-[64px] leading-[0.9] font-medium tracking-[-0.04em] tabular-nums" classList={{ 'text-signal': mustRead() }}>
-              {formatScore(post().score)}
-            </Typography>
-            <Typography class="mt-2 font-semibold" classList={{ 'text-signal': mustRead() }}>
-              {post().verdict}
-            </Typography>
-          </Stack>
-          <Grid as="dl" class="col-span-12 grid-cols-2 gap-px bg-line md:grid-cols-6">
-            <Stack class="bg-paper px-6 py-3 max-sm:pl-0">
-              <Typography as="dt" variant="caption" tone="muted">Blog</Typography>
-              <Typography as="dd" class="mt-0.5">{post().company}</Typography>
-            </Stack>
-            <Stack class="bg-paper px-6 py-3">
-              <Typography as="dt" variant="caption" tone="muted">Published</Typography>
-              <Typography as="dd" class="mt-0.5">
-                <time datetime={post().published}>{formatDate(post().published)}</time>
-              </Typography>
-            </Stack>
-            <Show when={post().minutes}>
-              <Stack class="bg-paper px-6 py-3 max-sm:pl-0">
-                <Typography as="dt" variant="caption" tone="muted">Original</Typography>
-                <Typography as="dd" class="mt-0.5 tabular-nums">{post().minutes} min</Typography>
-              </Stack>
-            </Show>
-            <Show when={post().level}>
-              <Stack class="bg-paper px-6 py-3">
-                <Typography as="dt" variant="caption" tone="muted">Level</Typography>
-                <Typography as="dd" class="mt-0.5">{post().level}</Typography>
-              </Stack>
-            </Show>
-            <Show when={post().topics.length}>
-              <Stack class="col-span-2 bg-paper px-6 py-3 max-sm:pl-0">
-                <Typography as="dt" variant="caption" tone="muted">Topics</Typography>
-                <Typography as="dd" class="mt-0.5">{post().topics.join(', ')}</Typography>
-              </Stack>
-            </Show>
-          </Grid>
-          <ScoreLine score={post().score} verdict={post().verdict} />
-          <Show when={post().why}>
-            <Stack class="col-span-12 bg-paper p-6 max-sm:px-0">
-              <Typography {...BLOCK_ATTRS} variant="lead" class="max-w-[52ch]">
-                {why().first}
-                <Show when={why().rest}>
-                  {' '}
-                  <span class="text-muted">{why().rest}</span>
-                </Show>
-              </Typography>
-            </Stack>
-          </Show>
-        </Grid>
-
+      <Grid as="main" ref={body} colsLg={4} class="gap-x-6 pt-14 lg:pt-22.5">
         <Show when={sections().length > 1}>
-          <Stack as="nav" ref={index} aria-label="On this page" class="sticky top-0 z-10 mt-10 border-b border-line bg-paper">
-            <Stack as="ol" ref={strip} direction="row" gap="6" class="overflow-x-auto [scrollbar-width:none]">
+          <Stack
+            as="nav"
+            ref={index}
+            data-enter
+            aria-label="On this page"
+            class="sticky top-0 z-10 -mx-4 border-b border-line bg-paper px-4 sm:-mx-6 sm:px-6 lg:top-6 lg:mx-0 lg:self-start lg:border-b-0 lg:bg-transparent lg:px-0"
+          >
+            <Stack as="ol" ref={strip} direction="row" gap="6" class="overflow-x-auto [scrollbar-width:none] lg:flex-col lg:gap-0 lg:overflow-visible">
               <For each={sections()}>
                 {(s, i) => (
-                  <li>
+                  <li class="lg:border-t lg:border-line">
                     <a
                       href={`#${s.id}`}
                       aria-current={active() === s.id ? 'location' : undefined}
-                      class="flex gap-2 py-3 text-sm whitespace-nowrap shadow-[inset_0_-2px_0_transparent] hover:text-signal aria-[current=location]:shadow-[inset_0_-2px_0_var(--color-ink)]"
+                      class="flex gap-2 py-3 text-sm whitespace-nowrap text-muted hover:text-ink focus-visible:-outline-offset-2 aria-[current=location]:text-ink max-lg:shadow-[inset_0_-2px_0_transparent] max-lg:aria-[current=location]:shadow-[inset_0_-2px_0_var(--color-ink)] lg:py-1.5"
                       onClick={(e) => {
                         e.preventDefault()
                         jumpTo(s.id)
                       }}
                     >
-                      <span class="text-muted tabular-nums">{twoDigits(i() + 1)}</span>
+                      <span class="tabular-nums">{twoDigits(i() + 1)}</span>
                       {s.title}
                     </a>
                   </li>
@@ -395,18 +358,19 @@ function Article() {
           </Stack>
         </Show>
 
-        <Grid class="gap-x-10 gap-y-16 pt-16 md:grid-cols-2">
+        <Grid data-enter class="gap-x-6 gap-y-16 pt-10 md:grid-cols-2 lg:col-span-3 lg:pt-0">
           <For each={sections()}>
             {(s, i) => (
-              <Stack as="section" id={s.id} class="scroll-mt-20" classList={{ 'md:col-span-2': !s.half }}>
-                <Stack as="header" direction="row" align="baseline" gap="3" class="mb-4 border-t border-ink pt-2">
-                  <Typography as="span" variant="small" tone="muted" aria-hidden="true" class="tabular-nums">
+              <Stack as="section" id={s.id} class="scroll-mt-20 lg:scroll-mt-6" classList={{ 'md:col-span-2': !s.half }}>
+                {/* The section head in the header's two tones: its number in grey, its name in ink. */}
+                <Typography as="header" variant="headline" class="mb-4 border-t border-line pt-3">
+                  <Typography as="span" tone="muted" aria-hidden="true" class="tabular-nums">
                     {twoDigits(i() + 1)}
-                  </Typography>
-                  <Typography {...BLOCK_ATTRS} as="h2" variant="headline">
+                  </Typography>{' '}
+                  <Typography {...BLOCK_ATTRS} as="h2" class="inline">
                     {s.title}
                   </Typography>
-                </Stack>
+                </Typography>
                 {s.body()}
               </Stack>
             )}
@@ -418,9 +382,9 @@ function Article() {
             </Typography>
           </Show>
         </Grid>
+      </Grid>
 
-        <SiteFooter />
-      </Stack>
+      <SiteFooter />
     </Stack>
   )
 }

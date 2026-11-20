@@ -75,12 +75,15 @@
       transform 160ms var(--ease-snap);
   }
 
-  button:active {
+  /* Presses give way a little. Inline links ignore transforms, so only block links (an index entry) move. */
+  button:active,
+  a:active {
     transform: scale(0.97);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    button:active {
+    button:active,
+    a:active {
       transform: none;
     }
   }
@@ -108,8 +111,10 @@
     @apply rounded-sm;
     transition: background-color 700ms ease;
   }
+  /* It shows at once, when the reader lands, and fades out slowly when the attribute goes. */
   [data-resume] {
     background: color-mix(in srgb, var(--signal) 12%, transparent);
+    transition-duration: 0ms;
   }
 
   /* Content that mounts on demand (a summary, a switched view) fades in instead of popping. */
