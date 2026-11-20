@@ -1,6 +1,36 @@
 [
  {
   "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "almanac, atelier, blueprint (three drafts of /posts/$postId)",
+  "hero": "none",
+  "nav": "kept: back control and original link",
+  "footer": "kept: sources and scoring bands",
+  "imagery": "none",
+  "photos": [],
+  "signature": "the score on the 0 to 10 verdict bands",
+  "sections": [
+   "score record",
+   "contents",
+   "context",
+   "architecture",
+   "mechanisms",
+   "design decisions",
+   "key numbers",
+   "failures and limits",
+   "lessons",
+   "glossary",
+   "footer"
+  ],
+  "waived": [],
+  "prompt": "an article page: one engineering blog post broken down into context, architecture, mechanisms, decisions, numbers, failures, lessons, glossary, with a score and verdict",
+  "entry": "design/drafts/post/{almanac,atelier,blueprint}/index.html",
+  "date": "2026-11-20"
+ },
+ {
+  "mode": "redesign",
   "depth": "polish",
   "scope": "site",
   "theme": "none (project system: Swiss index)",

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Testing application resilience with Amazon SQS and AWS Fault Injection Service | Anurag’s Read</title>
+<meta name="description" content="A practical method for chaos testing a queue dependency, with sharp advice on stop conditions, retries, circuit breakers and dead-letter queues. Parts are FIS specific, but the hypothesis-first approach transfers.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="page.css">
+</head>
+<body data-verdict="Worth reading">
+<nav class="bar" aria-label="Article">
+  <div class="container bar-in">
+    <button type="button" class="bar-link" data-back>Reading list</button>
+    <a class="bar-link" href="https://aws.amazon.com/blogs/architecture/testing-application-resilience-with-amazon-sqs-and-aws-fault-injection-service/" target="_blank" rel="noopener">Read the original</a>
+  </div>
+</nav>
+<main>
+  <header class="container head">
+    <div class="head-text">
+      <h1 data-block>Testing application resilience with Amazon SQS and AWS Fault Injection Service</h1>
+      <p class="lead" data-block>A practical method for chaos testing a queue dependency, with sharp advice on stop conditions, retries, circuit breakers and dead-letter queues. Parts are FIS specific, but the hypothesis-first approach transfers.</p>
+      <ul class="topics" aria-label="Topics"><li>chaos engineering</li><li>sqs</li><li>resilience</li><li>observability</li></ul>
+    </div>
+    <aside class="sheet record" aria-label="Score">
+      <p class="record-score"><span class="figure">7.2</span><span class="verdict">Worth reading</span></p>
+      <div class="scale" role="img" aria-label="7.2 out of 10, in the Worth reading band">
+        <div class="scale-bands"><span class="scale-band" style="--w: 5"></span><span class="scale-band" style="--w: 2"></span><span class="scale-band" data-on style="--w: 1.5"></span><span class="scale-band" style="--w: 1.5"></span></div>
+        <span class="scale-mark" style="--at: 72%"></span>
+        <div class="scale-ticks"><span class="num" style="--at: 0%">0</span><span class="num" style="--at: 50%">5</span><span class="num" style="--at: 70%">7</span><span class="num" style="--at: 85%">8.5</span><span class="num" style="--at: 100%">10</span></div>
+      </div>
+      <dl class="record-meta">
+        <div><dt>Blog</dt><dd>AWS</dd></div>
+        <div><dt>Published</dt><dd><time datetime="2026-09-09">9 Sep 2026</time></dd></div>
+        <div><dt>Original</dt><dd><span class="num">22</span> min</dd></div>
+        <div><dt>Level</dt><dd>Intermediate</dd></div>
+      </dl>
+    </aside>
+  </header>
+  <div class="container body">
+    <nav class="toc" aria-label="On this page" data-toc><ol><li><a href="#s-context">Context</a></li><li><a href="#s-arch">Architecture</a></li><li><a href="#s-mech">Mechanisms</a></li><li class="toc-sub"><a href="#s-mech-0">Scoped deny policy</a></li><li class="toc-sub"><a href="#s-mech-1">Stop condition</a></li><li class="toc-sub"><a href="#s-mech-2">Producer and consumer checks</a></li><li class="toc-sub"><a href="#s-mech-3">Result analysis</a></li><li><a href="#s-dec">Design decisions</a></li><li><a href="#s-num">Key numbers</a></li><li><a href="#s-fail">Failures and limits</a></li><li><a href="#s-les">Lessons you can use</a></li><li><a href="#s-glo">Glossary</a></li></ol></nav>
+    <div class="sections">
+      <section id="s-context" class="sec"><h2 data-block>Context</h2><div class="prose"><p data-block>A bad IAM policy, a network split or a bad deploy can stop an app from using SQS. Downstream work then stalls, and teams often do not know how the app reacts. The aim is to test recovery code and monitoring together, not SQS itself.</p></div></section>
+<section id="s-arch" class="sec"><h2 data-block>Architecture</h2><div class="prose"><p data-block>Queues carry the tag FIS-Ready set to True. An FIS experiment template starts an SSM automation document in four chained impairment phases. The document finds tagged queues, adds a deny statement named FISTemporaryDeny, waits, then removes it.</p>
+<p data-block>The deny covers send, receive, delete, visibility change and purge, but not queue management. Failure and cancel paths also run the removal step. CloudWatch dashboards and alarms show app and queue metrics during the run.</p></div></section>
+<section id="s-mech" class="sec"><h2 data-block>Mechanisms</h2><ol class="mechs"><li id="s-mech-0" class="mech"><span class="mech-n num" aria-hidden="true">01</span><div><h3 data-block>Scoped deny policy</h3><div class="prose"><p data-block>Denying all SQS actions would also block the automation from removing the policy and could lock the queue. The principal can be all callers, which models a partition, or only the app role. A role-scoped deny leaves other traffic healthy, so queue metrics blend both and recovery means a return to earlier levels.</p></div></div></li><li id="s-mech-1" class="mech"><span class="mech-n num" aria-hidden="true">02</span><div><h3 data-block>Stop condition</h3><div class="prose"><p data-block>A CloudWatch alarm can cancel the experiment, and the cancel path removes the deny. Queue age and messages sent are poor signals because they move by design. Better signals are failed orders per minute, load balancer 5xx counts and dead-letter queue depth. One example threshold is more than 10 failed orders per minute for two periods.</p></div></div></li><li id="s-mech-2" class="mech"><span class="mech-n num" aria-hidden="true">03</span><div><h3 data-block>Producer and consumer checks</h3><div class="prose"><p data-block>A healthy producer fails fast, opens its circuit breaker after 3 to 5 failures and buffers to durable storage. A healthy consumer backs off, and its work is idempotent so redelivery causes no duplicate effects. The dead-letter queue does not fill during the impairment, because receive counts rise only when a consumer receives.</p></div></div></li><li id="s-mech-3" class="mech"><span class="mech-n num" aria-hidden="true">04</span><div><h3 data-block>Result analysis</h3><div class="prose"><p data-block>Measure time from the first error to the breaker opening, with a typical target of 30 seconds. Reconcile attempted sends with processed messages, dead-letter contents and fallback storage. Check that old messages are still worth processing after a long outage.</p></div></div></li></ol></section>
+<section id="s-dec" class="sec"><h2 data-block>Design decisions</h2><div class="sheet"><table class="decisions"><thead><tr><th scope="col">Chose</th><th scope="col">Instead of</th><th scope="col">Why</th></tr></thead><tbody><tr data-block><th scope="row">Write a hypothesis before each run</th><td></td><td>Gaps between expected and observed behavior become the fix list.</td></tr><tr data-block><th scope="row">Prefer shedding or buffering when a breaker opens</th><td>Fallback code paths</td><td>Fallbacks run only during failures, so they tend to fail too.</td></tr><tr data-block><th scope="row">Ship the template with no stop condition</th><td></td><td>The right alarm depends on each team’s health signals.</td></tr></tbody></table></div></section>
+<section id="s-num" class="sec"><h2 data-block>Key numbers</h2><div class="sheet"><ul class="rows"><li data-block>Impairment phases last <span class="num">2</span>, <span class="num">5</span>, <span class="num">7</span> and <span class="num">15</span> minutes.</li><li data-block>Recovery gaps last <span class="num">3</span>, <span class="num">3</span> and <span class="num">2</span> minutes.</li><li data-block>ListQueues returns at most <span class="num">1,000</span> URLs.</li><li data-block>Set maxReceiveCount to about <span class="num">3</span> to <span class="num">5</span>.</li><li data-block>Dead-letter retention defaults to <span class="num">4</span> days, maximum <span class="num">14</span>.</li><li data-block>Breaker should close again within about <span class="num">30</span> seconds of recovery.</li></ul></div></section>
+<section id="s-fail" class="sec sec--half"><h2 data-block>Failures and limits</h2><ul class="rows"><li data-block>The post gives illustrative figures, not results from a real customer run.</li><li data-block>A 403 error is not retryable, so the test does not exercise backoff. Throttling or timeouts test that.</li><li data-block>Two impairments on one queue at once can overwrite policies and leave a stale deny.</li><li data-block>Long outages can exhaust thread pools, memory and connection pools.</li></ul></section>
+<section id="s-les" class="sec sec--half"><h2 data-block>Lessons you can use</h2><ul class="rows"><li data-block>Choose stop conditions from customer impact, not from the metric you are disturbing.</li><li data-block>Test short faults first, fix what breaks, then run longer ones.</li><li data-block>Make consumers idempotent and give every queue a dead-letter queue.</li><li data-block>Check whether recovered messages are still useful.</li></ul></section>
+<section id="s-glo" class="sec"><h2 data-block>Glossary</h2><div class="sheet"><dl class="glossary"><div data-block><dt>Circuit breaker</dt><dd>A guard that stops calls to a failing dependency and tests it again later.</dd></div><div data-block><dt>Dead-letter queue</dt><dd>A queue that holds messages a consumer failed to process several times.</dd></div><div data-block><dt>SSM Automation</dt><dd>An AWS service that runs scripted multi-step operations.</dd></div></dl></div></section>
+    </div>
+  </div>
+</main>
+<footer class="foot">
+  <div class="container foot-in">
+    <section><h2 class="foot-title">Sources</h2><ul class="sources"><li><a href="https://netflixtechblog.com/" target="_blank" rel="noopener">Netflix</a></li><li><a href="https://blog.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a></li><li><a href="https://stripe.dev/blog/topic/engineering" target="_blank" rel="noopener">Stripe</a></li><li><a href="https://engineering.fb.com/" target="_blank" rel="noopener">Meta</a></li><li><a href="https://www.uber.com/us/en/blog/engineering/" target="_blank" rel="noopener">Uber</a></li><li><a href="https://github.blog/engineering/" target="_blank" rel="noopener">GitHub</a></li><li><a href="https://slack.engineering/" target="_blank" rel="noopener">Slack</a></li><li><a href="https://discord.com/category/engineering" target="_blank" rel="noopener">Discord</a></li><li><a href="https://linear.app/now" target="_blank" rel="noopener">Linear</a></li><li><a href="https://planetscale.com/blog" target="_blank" rel="noopener">PlanetScale</a></li><li><a href="https://www.canva.dev/blog/engineering/" target="_blank" rel="noopener">Canva</a></li><li><a href="https://www.allthingsdistributed.com/" target="_blank" rel="noopener">AWS</a></li></ul></section>
+    <section><h2 class="foot-title">How posts are scored</h2><table class="bands"><tbody><tr><th scope="row">8.5 to 10</th><td>Must read</td></tr><tr aria-current="true"><th scope="row">7.0 to 8.4</th><td>Worth reading</td></tr><tr><th scope="row">5.0 to 6.9</th><td>Skim</td></tr><tr><th scope="row">0 to 4.9</th><td>Skip</td></tr></tbody></table></section>
+  </div>
+</footer>
+<script>
+const links = [...document.querySelectorAll('[data-toc] a')]
+const pairs = links.map((a) => [a, document.getElementById(a.hash.slice(1))]).filter(([, el]) => el)
+const title = document.querySelector('[data-current-title]')
+const strip = document.querySelector('[data-strip]')
+let frame = 0
+const spy = () => {
+  frame = 0
+  const line = innerHeight * 0.3
+  const current = pairs.filter(([, el]) => el.getBoundingClientRect().top <= line).at(-1)?.[0]
+  links.forEach((a) => (a === current ? a.setAttribute('aria-current', 'location') : a.removeAttribute('aria-current')))
+  if (title) title.textContent = current?.dataset.title ?? ''
+  if (strip && current) strip.scrollTo({ left: current.offsetLeft - strip.offsetLeft - 16, behavior: 'smooth' })
+}
+addEventListener('scroll', () => { frame ||= requestAnimationFrame(spy) }, { passive: true })
+spy()
+document.querySelector('[data-back]')?.addEventListener('click', () => (history.length > 1 ? history.back() : location.assign('/')))
+</script>
+</body>
+</html>
