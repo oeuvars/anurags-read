@@ -25,15 +25,15 @@
  },
  "wordmark": {
   "text": "Anurag\u2019s Read",
-  "font": "Young Serif",
-  "weight": 400,
-  "cap": 750,
-  "licence": "/Users/oeuvars/.cache/make-logo/fonts/youngserif/OFL.txt",
+  "font": "Inter Tight",
+  "weight": 700,
+  "cap": 1490,
+  "licence": "/Users/oeuvars/.cache/make-logo/fonts/intertight/OFL.txt",
   "reserved_names": [],
   "detail": 0
  },
  "fonts": {
-  "Young Serif": "/Users/oeuvars/.cache/make-logo/fonts/youngserif/OFL.txt"
+  "Inter Tight": "/Users/oeuvars/.cache/make-logo/fonts/intertight/OFL.txt"
  },
  "title": "Ink owl",
  "idea": "The square owl in bled ink, eyes turned down to its page, a red bookmark ribbon hanging out of it like a book.",

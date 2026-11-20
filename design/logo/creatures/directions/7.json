@@ -5,9 +5,9 @@
  "grid": 48,
  "wordmark": {
   "text": "Anurag’s Read",
-  "font": "Young Serif",
-  "weight": 400,
-  "tracking": 0
+  "font": "Inter Tight",
+  "weight": 700,
+  "tracking": -25
  },
  "palette": {
   "ink": "#161413",
