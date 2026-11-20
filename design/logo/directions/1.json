@@ -1,0 +1,88 @@
+{
+ "name": "Anurag's Read",
+ "title": "Ribbon apostrophe",
+ "idea": "The apostrophe is a red bookmark ribbon hung from the cap line.",
+ "move": "a quirk wordmark that swaps one glyph for a drawn part",
+ "grid": 48,
+ "mark": [
+  {
+   "op": "add",
+   "shape": "glyph",
+   "text": "A",
+   "font": "Inter Tight",
+   "weight": 800,
+   "x": 3.62,
+   "y": 39.19,
+   "cap": 30.38
+  },
+  {
+   "shape": "polygon",
+   "points": [
+    [
+     37.32,
+     8.81
+    ],
+    [
+     44.0,
+     8.81
+    ],
+    [
+     44.0,
+     27.65
+    ],
+    [
+     40.66,
+     24.3
+    ],
+    [
+     37.32,
+     27.65
+    ]
+   ]
+  }
+ ],
+ "wordmark": {
+  "text": "Anurag’s Read",
+  "font": "Inter Tight",
+  "weight": 800,
+  "tracking": -20
+ },
+ "drop": [
+  6
+ ],
+ "detail": [
+  {
+   "shape": "polygon",
+   "points": [
+    [
+     470,
+     -100
+    ],
+    [
+     492,
+     -100
+    ],
+    [
+     492,
+     -38
+    ],
+    [
+     481.0,
+     -49
+    ],
+    [
+     470,
+     -38
+    ]
+   ],
+   "colour": "accent"
+  }
+ ],
+ "palette": {
+  "ink": "#161413",
+  "paper": "#fdfbfb",
+  "accent": "#e31e0d",
+  "neutral": "#8a8482",
+  "tint": "#efeceb"
+ }
+}

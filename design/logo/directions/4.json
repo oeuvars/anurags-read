@@ -1,0 +1,101 @@
+{
+ "name": "Anurag's Read",
+ "title": "Laid ribbon",
+ "idea": "A ribbon lies under Read and falls off its end, as it does over a closed book.",
+ "move": "a grotesk wordmark carried by one rule",
+ "grid": 48,
+ "mark": [
+  {
+   "op": "add",
+   "shape": "glyph",
+   "text": "R",
+   "font": "Bricolage Grotesque",
+   "weight": 800,
+   "x": 12.54,
+   "y": 27.53,
+   "cap": 23.53
+  },
+  {
+   "shape": "polygon",
+   "points": [
+    [
+     13.96,
+     31.29
+    ],
+    [
+     34.04,
+     31.29
+    ],
+    [
+     34.04,
+     44.0
+    ],
+    [
+     30.97,
+     41.18
+    ],
+    [
+     27.89,
+     44.0
+    ],
+    [
+     27.89,
+     34.59
+    ],
+    [
+     13.96,
+     34.59
+    ]
+   ]
+  }
+ ],
+ "wordmark": {
+  "text": "Anurag’s Read",
+  "font": "Bricolage Grotesque",
+  "weight": 800,
+  "tracking": -20
+ },
+ "detail": [
+  {
+   "shape": "polygon",
+   "points": [
+    [
+     603.6,
+     16
+    ],
+    [
+     924.1,
+     16
+    ],
+    [
+     924.1,
+     70
+    ],
+    [
+     911.05,
+     58
+    ],
+    [
+     898,
+     70
+    ],
+    [
+     898,
+     30
+    ],
+    [
+     603.6,
+     30
+    ]
+   ],
+   "colour": "accent"
+  }
+ ],
+ "palette": {
+  "ink": "#161413",
+  "paper": "#fdfbfb",
+  "accent": "#e31e0d",
+  "neutral": "#8a8482",
+  "tint": "#efeceb"
+ }
+}

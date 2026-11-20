@@ -1,0 +1,43 @@
+{
+ "name": "Anurag's Read",
+ "grid": 48,
+ "mark_box": [
+  11.678,
+  1.993,
+  36.322,
+  46.0
+ ],
+ "guides": {
+  "x": [
+   27.14,
+   30.25,
+   33.36
+  ],
+  "y": [
+   36.02,
+   43.42,
+   46.0
+  ]
+ },
+ "wordmark": {
+  "text": "Anurag\u2019s Read",
+  "font": "Young Serif",
+  "weight": 400,
+  "cap": 750,
+  "licence": "/Users/oeuvars/.cache/make-logo/fonts/youngserif/OFL.txt",
+  "reserved_names": [],
+  "detail": 1
+ },
+ "fonts": {
+  "Young Serif": "/Users/oeuvars/.cache/make-logo/fonts/youngserif/OFL.txt"
+ },
+ "title": "Hanging tail",
+ "idea": "The d's stem keeps going below the line as a red ribbon left in the book.",
+ "palette": {
+  "ink": "#161413",
+  "paper": "#fdfbfb",
+  "accent": "#e31e0d",
+  "neutral": "#8a8482",
+  "tint": "#efeceb"
+ }
+}

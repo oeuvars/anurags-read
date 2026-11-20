@@ -1,0 +1,45 @@
+{
+ "name": "Anurag's Read",
+ "grid": 48,
+ "mark_box": [
+  13.96,
+  4.0,
+  34.04,
+  44.0
+ ],
+ "guides": {
+  "x": [
+   13.96,
+   27.89,
+   30.97,
+   34.04
+  ],
+  "y": [
+   31.29,
+   34.59,
+   41.18,
+   44.0
+  ]
+ },
+ "wordmark": {
+  "text": "Anurag\u2019s Read",
+  "font": "Bricolage Grotesque",
+  "weight": 800,
+  "cap": 660,
+  "licence": "/Users/oeuvars/.cache/make-logo/fonts/bricolagegrotesque/OFL.txt",
+  "reserved_names": [],
+  "detail": 1
+ },
+ "fonts": {
+  "Bricolage Grotesque": "/Users/oeuvars/.cache/make-logo/fonts/bricolagegrotesque/OFL.txt"
+ },
+ "title": "Laid ribbon",
+ "idea": "A ribbon lies under Read and falls off its end, as it does over a closed book.",
+ "palette": {
+  "ink": "#161413",
+  "paper": "#fdfbfb",
+  "accent": "#e31e0d",
+  "neutral": "#8a8482",
+  "tint": "#efeceb"
+ }
+}

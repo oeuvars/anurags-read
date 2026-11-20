@@ -1,0 +1,85 @@
+{
+ "name": "Anurag's Read",
+ "title": "Hanging tail",
+ "idea": "The d's stem keeps going below the line as a red ribbon left in the book.",
+ "move": "an editorial wordmark with one stroke extended past the line",
+ "grid": 48,
+ "mark": [
+  {
+   "op": "add",
+   "shape": "glyph",
+   "text": "d",
+   "font": "Young Serif",
+   "weight": 400,
+   "x": 10.39,
+   "y": 36.34,
+   "cap": 32.2
+  },
+  {
+   "shape": "polygon",
+   "points": [
+    [
+     27.14,
+     36.02
+    ],
+    [
+     33.36,
+     36.02
+    ],
+    [
+     33.36,
+     46.0
+    ],
+    [
+     30.25,
+     43.42
+    ],
+    [
+     27.14,
+     46.0
+    ]
+   ]
+  }
+ ],
+ "wordmark": {
+  "text": "Anurag’s Read",
+  "font": "Young Serif",
+  "weight": 400,
+  "tracking": 0
+ },
+ "detail": [
+  {
+   "shape": "polygon",
+   "points": [
+    [
+     952,
+     -1
+    ],
+    [
+     971.3,
+     -1
+    ],
+    [
+     971.3,
+     54
+    ],
+    [
+     961.65,
+     44
+    ],
+    [
+     952,
+     54
+    ]
+   ],
+   "colour": "accent"
+  }
+ ],
+ "palette": {
+  "ink": "#161413",
+  "paper": "#fdfbfb",
+  "accent": "#e31e0d",
+  "neutral": "#8a8482",
+  "tint": "#efeceb"
+ }
+}

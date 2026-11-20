@@ -1,0 +1,176 @@
+{
+ "references": 119,
+ "different_pairs": 7019,
+ "same_logo_twice": [
+  [
+   "refs/arena/gd-logos-marks-symbols/5661640.jpg",
+   "refs/world-wm/wordmark-custom-type/5661640.jpg"
+  ],
+  [
+   "refs/arena/logotype-logomark/46092392.jpeg",
+   "refs/world-wq/wordmark-quirk/46092392.jpeg"
+  ]
+ ],
+ "measures": {
+  "overlap": {
+   "limit": 0.308,
+   "caught": {
+    "turned 4\u00b0": 0.992,
+    "thicker": 0.992,
+    "thinner": 0.966,
+    "stretched 10%": 0.975,
+    "mirrored": 1.0,
+    "part cut away": 0.983,
+    "part added": 1.0,
+    "three at once": 0.983
+   }
+  },
+  "edges": {
+   "limit": 15.2,
+   "caught": {
+    "turned 4\u00b0": 1.0,
+    "thicker": 0.95,
+    "thinner": 0.983,
+    "stretched 10%": 1.0,
+    "mirrored": 1.0,
+    "part cut away": 0.966,
+    "part added": 1.0,
+    "three at once": 0.739
+   }
+  },
+  "hash": {
+   "limit": 0.714,
+   "caught": {
+    "turned 4\u00b0": 0.992,
+    "thicker": 0.924,
+    "thinner": 1.0,
+    "stretched 10%": 1.0,
+    "mirrored": 1.0,
+    "part cut away": 0.891,
+    "part added": 0.857,
+    "three at once": 0.807
+   }
+  },
+  "similarity": {
+   "limit": 0.748,
+   "caught": {
+    "turned 4\u00b0": 1.0,
+    "thicker": 0.983,
+    "thinner": 0.983,
+    "stretched 10%": 1.0,
+    "mirrored": 1.0,
+    "part cut away": 0.975,
+    "part added": 1.0,
+    "three at once": 0.782
+   }
+  }
+ },
+ "fused": {
+  "weights": [
+   11.8061,
+   -10.3316,
+   5.1225,
+   -6.7493
+  ],
+  "features": [
+   "overlap",
+   "edges/100",
+   "hash"
+  ],
+  "limit": 0.8123,
+  "held_out_caught": {
+   "turned 4\u00b0": 0.983,
+   "thicker": 0.933,
+   "thinner": 0.95,
+   "stretched 10%": 0.933,
+   "mirrored": 0.983,
+   "part cut away": 0.95,
+   "part added": 0.967,
+   "three at once": 0.833
+  },
+  "false_alarm": "share of references whose nearest other reference reaches the limit",
+  "nearest_median": 0.3436,
+  "in_sample_caught": {
+   "turned 4\u00b0": 0.983,
+   "thicker": 0.891,
+   "thinner": 0.941,
+   "stretched 10%": 0.95,
+   "mirrored": 0.992,
+   "part cut away": 0.958,
+   "part added": 0.983,
+   "three at once": 0.756
+  }
+ },
+ "limit": 0.8123,
+ "score": "fused",
+ "verdict": {
+  "single edits caught": 0.933,
+  "three at once caught": 0.833
+ },
+ "closest_different": [
+  {
+   "a": "refs/arena/logotype-logomark/33168550.jpg",
+   "b": "refs/world-wm/wordmark-custom-type/15629985.jpg",
+   "overlap": 0.319,
+   "edges": 6.7,
+   "hash": 0.651,
+   "similarity": 0.888
+  },
+  {
+   "a": "refs/arena/logotype-logomark/33168550.jpg",
+   "b": "refs/world-wq/wordmark-quirk/20698322.jpg",
+   "overlap": 0.384,
+   "edges": 6.9,
+   "hash": 0.714,
+   "similarity": 0.884
+  },
+  {
+   "a": "refs/arena/design-logomark-wordmark-symbol/51448468.jpg",
+   "b": "refs/world-wq/wordmark-quirk/20698322.jpg",
+   "overlap": 0.393,
+   "edges": 7.0,
+   "hash": 0.587,
+   "similarity": 0.883
+  },
+  {
+   "a": "refs/arena/design-logomark-wordmark-symbol/51448468.jpg",
+   "b": "refs/world-wm/wordmark-custom-type/15629985.jpg",
+   "overlap": 0.324,
+   "edges": 7.2,
+   "hash": 0.746,
+   "similarity": 0.879
+  },
+  {
+   "a": "refs/arena/marks-monograms-symbols/42795910.jpg",
+   "b": "refs/world-wm/wordmark-custom-type/15629985.jpg",
+   "overlap": 0.286,
+   "edges": 7.3,
+   "hash": 0.937,
+   "similarity": 0.879
+  },
+  {
+   "a": "refs/arena/design-logomark-wordmark-symbol/29016332.png",
+   "b": "refs/world-wq/wordmark-quirk/20698322.jpg",
+   "overlap": 0.263,
+   "edges": 7.3,
+   "hash": 0.683,
+   "similarity": 0.878
+  },
+  {
+   "a": "refs/arena/design-logomark-wordmark-symbol/51448468.jpg",
+   "b": "refs/arena/logotype-logomark/33168550.jpg",
+   "overlap": 0.404,
+   "edges": 7.6,
+   "hash": 0.651,
+   "similarity": 0.874
+  },
+  {
+   "a": "refs/arena/logotype-logomark/33168550.jpg",
+   "b": "refs/world-wm/wordmark-custom-type/13440335.png",
+   "overlap": 0.331,
+   "edges": 7.6,
+   "hash": 0.683,
+   "similarity": 0.874
+  }
+ ]
+}

@@ -1,0 +1,85 @@
+{
+ "name": "Anurag's Read",
+ "title": "Resume caret",
+ "idea": "A block cursor after the name, notched like a bookmark: where you left off.",
+ "move": "a monospaced wordmark closed by one solid block",
+ "grid": 48,
+ "mark": [
+  {
+   "op": "add",
+   "shape": "glyph",
+   "text": "a",
+   "font": "IBM Plex Mono",
+   "weight": 700,
+   "x": 0.16,
+   "y": 36.29,
+   "cap": 32.35
+  },
+  {
+   "shape": "polygon",
+   "points": [
+    [
+     30.55,
+     2.0
+    ],
+    [
+     45.43,
+     2.0
+    ],
+    [
+     45.43,
+     46.0
+    ],
+    [
+     37.99,
+     40.82
+    ],
+    [
+     30.55,
+     46.0
+    ]
+   ]
+  }
+ ],
+ "wordmark": {
+  "text": "anurag’s read",
+  "font": "IBM Plex Mono",
+  "weight": 600,
+  "tracking": 0
+ },
+ "detail": [
+  {
+   "shape": "polygon",
+   "points": [
+    [
+     1124,
+     -106
+    ],
+    [
+     1196,
+     -106
+    ],
+    [
+     1196,
+     30
+    ],
+    [
+     1160.0,
+     12
+    ],
+    [
+     1124,
+     30
+    ]
+   ],
+   "colour": "accent"
+  }
+ ],
+ "palette": {
+  "ink": "#161413",
+  "paper": "#fdfbfb",
+  "accent": "#e31e0d",
+  "neutral": "#8a8482",
+  "tint": "#efeceb"
+ }
+}
