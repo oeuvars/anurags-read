@@ -1,0 +1,67 @@
+{
+ "name": "Anurag's Read",
+ "grid": 48,
+ "title": "Paper moth",
+ "idea": "A moth, the kind that eats paper, whose body is a bookmark ribbon.",
+ "traced_from": "arena 37810233",
+ "mark": [
+  {
+   "shape": "trace",
+   "file": "../trace/moth.svg",
+   "x": 0,
+   "y": 0,
+   "size": 48
+  },
+  {
+   "op": "cut",
+   "shape": "rect",
+   "x": 20.5,
+   "y": 17,
+   "w": 7,
+   "h": 31
+  },
+  {
+   "shape": "polygon",
+   "points": [
+    [
+     21.5,
+     16
+    ],
+    [
+     26.5,
+     16
+    ],
+    [
+     26.5,
+     47
+    ],
+    [
+     24,
+     43.5
+    ],
+    [
+     21.5,
+     47
+    ]
+   ],
+   "colour": "accent"
+  }
+ ],
+ "wordmark": {
+  "text": "Anurag’s Read",
+  "font": "Young Serif",
+  "weight": 400,
+  "tracking": 0
+ },
+ "palette": {
+  "ink": "#161413",
+  "paper": "#fdfbfb",
+  "accent": "#e31e0d",
+  "neutral": "#8a8482",
+  "tint": "#efeceb"
+ },
+ "lockup": {
+  "mark_scale": 1.8,
+  "gap": 0.6
+ }
+}

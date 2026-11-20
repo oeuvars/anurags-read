@@ -1,0 +1,195 @@
+{
+ "name": "Anurag's Read",
+ "grid": 48,
+ "title": "Bookworm",
+ "idea": "A bookworm inching along a line of text: it reads everything so you don't have to.",
+ "mark": [
+  {
+   "shape": "arc",
+   "cx": 16,
+   "cy": 30,
+   "r": 12,
+   "width": 7,
+   "start": 180,
+   "end": 360
+  },
+  {
+   "shape": "arc",
+   "cx": 33,
+   "cy": 30,
+   "r": 12,
+   "width": 7,
+   "start": 0,
+   "end": 180
+  },
+  {
+   "shape": "circle",
+   "cx": 7.5,
+   "cy": 30,
+   "r": 3.5
+  },
+  {
+   "op": "cut",
+   "shape": "polygon",
+   "points": [
+    [
+     13.07,
+     27.27
+    ],
+    [
+     6.49,
+     21.13
+    ],
+    [
+     7.13,
+     20.49
+    ],
+    [
+     13.27,
+     27.07
+    ]
+   ]
+  },
+  {
+   "op": "cut",
+   "shape": "polygon",
+   "points": [
+    [
+     15.86,
+     26.0
+    ],
+    [
+     15.55,
+     17.01
+    ],
+    [
+     16.45,
+     17.01
+    ],
+    [
+     16.14,
+     26.0
+    ]
+   ]
+  },
+  {
+   "op": "cut",
+   "shape": "polygon",
+   "points": [
+    [
+     18.73,
+     27.07
+    ],
+    [
+     24.87,
+     20.49
+    ],
+    [
+     25.51,
+     21.13
+    ],
+    [
+     18.93,
+     27.27
+    ]
+   ]
+  },
+  {
+   "op": "cut",
+   "shape": "polygon",
+   "points": [
+    [
+     35.93,
+     32.73
+    ],
+    [
+     42.51,
+     38.87
+    ],
+    [
+     41.87,
+     39.51
+    ],
+    [
+     35.73,
+     32.93
+    ]
+   ]
+  },
+  {
+   "op": "cut",
+   "shape": "polygon",
+   "points": [
+    [
+     33.14,
+     34.0
+    ],
+    [
+     33.45,
+     42.99
+    ],
+    [
+     32.55,
+     42.99
+    ],
+    [
+     32.86,
+     34.0
+    ]
+   ]
+  },
+  {
+   "op": "cut",
+   "shape": "polygon",
+   "points": [
+    [
+     30.27,
+     32.93
+    ],
+    [
+     24.13,
+     39.51
+    ],
+    [
+     23.49,
+     38.87
+    ],
+    [
+     30.07,
+     32.73
+    ]
+   ]
+  },
+  {
+   "shape": "circle",
+   "cx": 41.5,
+   "cy": 24,
+   "r": 6.5,
+   "colour": "accent"
+  },
+  {
+   "op": "cut",
+   "shape": "circle",
+   "cx": 43.5,
+   "cy": 22.5,
+   "r": 2.2
+  }
+ ],
+ "wordmark": {
+  "text": "Anurag’s Read",
+  "font": "Bricolage Grotesque",
+  "weight": 700,
+  "tracking": -20
+ },
+ "palette": {
+  "ink": "#161413",
+  "paper": "#fdfbfb",
+  "accent": "#e31e0d",
+  "neutral": "#8a8482",
+  "tint": "#efeceb"
+ },
+ "lockup": {
+  "mark_scale": 1.8,
+  "gap": 0.6
+ }
+}

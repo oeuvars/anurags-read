@@ -1,4 +1,4 @@
-"""Write the six direction recipes into directions/. Wordmark details are in cap units (see build_wordmark.py);
+"""Write the six direction recipes into directions/. Wordmark details are in cap units (see build_direction.py);
 marks are on a 48 grid, converted from the same cap-unit drawings so the favicon repeats the wordmark's move.
 
     python -I tools/recipes.py
@@ -174,6 +174,7 @@ def main():
     os.makedirs(os.path.join(HERE, "directions"), exist_ok=True)
     for i, d in enumerate(directions(), 1):
         d["palette"] = PALETTE
+        d["lockup"] = {"wordmark_only": True}
         json.dump(d, open(os.path.join(HERE, "directions", f"{i}.json"), "w"), indent=1, ensure_ascii=False)
         print(i, d["title"])
 

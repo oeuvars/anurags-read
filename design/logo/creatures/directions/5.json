@@ -1,0 +1,140 @@
+{
+ "name": "Anurag's Read",
+ "grid": 48,
+ "title": "Snail",
+ "idea": "A snail with a spiral shell: long reads, taken slowly.",
+ "mark": [
+  {
+   "shape": "arc",
+   "cx": 17,
+   "cy": 22,
+   "r": 16,
+   "width": 5.5,
+   "start": 125,
+   "end": 360
+  },
+  {
+   "shape": "arc",
+   "cx": 22.5,
+   "cy": 22,
+   "r": 10.5,
+   "width": 5.5,
+   "start": 0,
+   "end": 180
+  },
+  {
+   "shape": "circle",
+   "cx": 14.75,
+   "cy": 22,
+   "r": 2.75
+  },
+  {
+   "shape": "rect",
+   "x": 1,
+   "y": 32.5,
+   "w": 46,
+   "h": 7,
+   "r": 3.5
+  },
+  {
+   "shape": "polygon",
+   "points": [
+    [
+     40.88,
+     37.84
+    ],
+    [
+     44.38,
+     25.84
+    ],
+    [
+     38.62,
+     24.16
+    ],
+    [
+     35.12,
+     36.16
+    ]
+   ]
+  },
+  {
+   "shape": "circle",
+   "cx": 41.5,
+   "cy": 24,
+   "r": 3.5
+  },
+  {
+   "shape": "polygon",
+   "points": [
+    [
+     41.95,
+     22.61
+    ],
+    [
+     38.45,
+     9.61
+    ],
+    [
+     35.55,
+     10.39
+    ],
+    [
+     39.05,
+     23.39
+    ]
+   ]
+  },
+  {
+   "shape": "polygon",
+   "points": [
+    [
+     43.96,
+     23.34
+    ],
+    [
+     46.96,
+     10.34
+    ],
+    [
+     44.04,
+     9.66
+    ],
+    [
+     41.04,
+     22.66
+    ]
+   ]
+  },
+  {
+   "shape": "circle",
+   "cx": 37,
+   "cy": 9.5,
+   "r": 2.8,
+   "colour": "accent"
+  },
+  {
+   "shape": "circle",
+   "cx": 45.2,
+   "cy": 9.5,
+   "r": 2.8,
+   "colour": "accent"
+  }
+ ],
+ "wordmark": {
+  "text": "Anurag’s Read",
+  "font": "Space Grotesk",
+  "weight": 600,
+  "tracking": -20
+ },
+ "palette": {
+  "ink": "#161413",
+  "paper": "#fdfbfb",
+  "accent": "#e31e0d",
+  "neutral": "#8a8482",
+  "tint": "#efeceb"
+ },
+ "lockup": {
+  "mark_scale": 1.8,
+  "gap": 0.6
+ }
+}

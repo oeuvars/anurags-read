@@ -1,0 +1,56 @@
+{
+ "direction": "Magpie",
+ "checks": [
+  {
+   "check": "stroke at 16 px",
+   "value": "1.57 px",
+   "pass_at": ">= 1.5 px",
+   "ok": true
+  },
+  {
+   "check": "counters at 16 px",
+   "value": "1 of 1",
+   "pass_at": "same as at 512 px",
+   "ok": true
+  },
+  {
+   "check": "ink on paper",
+   "value": "17.81:1",
+   "pass_at": ">= 4.5:1",
+   "ok": true
+  },
+  {
+   "check": "accent against paper or ink",
+   "value": "4.57:1",
+   "pass_at": ">= 3:1",
+   "ok": true
+  },
+  {
+   "check": "nearest reference",
+   "value": "0.067",
+   "pass_at": "< 0.812",
+   "ok": true
+  }
+ ],
+ "nearest": [
+  {
+   "score": 0.0668,
+   "ref": "/private/tmp/claude-501/-Users-oeuvars-Documents-projects-anurags-read/4f7df5b8-1bea-4541-96d5-45d256462080/scratchpad/logo/refs/arena/marks-monograms-symbols/14716742.jpg"
+  },
+  {
+   "score": 0.0463,
+   "ref": "/private/tmp/claude-501/-Users-oeuvars-Documents-projects-anurags-read/4f7df5b8-1bea-4541-96d5-45d256462080/scratchpad/logo/refs/arena/logotype-logomark/32404301.jpg"
+  },
+  {
+   "score": 0.0357,
+   "ref": "/private/tmp/claude-501/-Users-oeuvars-Documents-projects-anurags-read/4f7df5b8-1bea-4541-96d5-45d256462080/scratchpad/logo/refs/arena/logotype-logomark/37810233.png"
+  }
+ ],
+ "ink_share_by_size": {
+  "16": 0.3646,
+  "32": 0.3716,
+  "64": 0.3722,
+  "512": 0.373
+ },
+ "ok": true
+}

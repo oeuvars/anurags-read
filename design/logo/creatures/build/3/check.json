@@ -1,0 +1,56 @@
+{
+ "direction": "Square owl",
+ "checks": [
+  {
+   "check": "stroke at 16 px",
+   "value": "3.47 px",
+   "pass_at": ">= 1.5 px",
+   "ok": true
+  },
+  {
+   "check": "counters at 16 px",
+   "value": "2 of 2",
+   "pass_at": "same as at 512 px",
+   "ok": true
+  },
+  {
+   "check": "ink on paper",
+   "value": "17.81:1",
+   "pass_at": ">= 4.5:1",
+   "ok": true
+  },
+  {
+   "check": "accent against paper or ink",
+   "value": "4.57:1",
+   "pass_at": ">= 3:1",
+   "ok": true
+  },
+  {
+   "check": "nearest reference",
+   "value": "0.184",
+   "pass_at": "< 0.812",
+   "ok": true
+  }
+ ],
+ "nearest": [
+  {
+   "score": 0.1836,
+   "ref": "/private/tmp/claude-501/-Users-oeuvars-Documents-projects-anurags-read/4f7df5b8-1bea-4541-96d5-45d256462080/scratchpad/logo/refs/world-wm/wordmark-custom-type/16037094.jpg"
+  },
+  {
+   "score": 0.1825,
+   "ref": "/private/tmp/claude-501/-Users-oeuvars-Documents-projects-anurags-read/4f7df5b8-1bea-4541-96d5-45d256462080/scratchpad/logo/refs/world-wq/wordmark-quirk/24485655.png"
+  },
+  {
+   "score": 0.1395,
+   "ref": "/private/tmp/claude-501/-Users-oeuvars-Documents-projects-anurags-read/4f7df5b8-1bea-4541-96d5-45d256462080/scratchpad/logo/refs/arena/gd-logos-marks-symbols/34285267.jpg"
+  }
+ ],
+ "ink_share_by_size": {
+  "16": 0.6643,
+  "32": 0.6623,
+  "64": 0.6605,
+  "512": 0.6613
+ },
+ "ok": true
+}

@@ -1,0 +1,71 @@
+{
+ "name": "Anurag's Read",
+ "grid": 48,
+ "mark_box": [
+  3.0,
+  8.05,
+  47.002,
+  45.0
+ ],
+ "guides": {
+  "x": [
+   3.0,
+   8.87,
+   13.13,
+   14.2,
+   15.87,
+   16.87,
+   18.0,
+   19.0,
+   19.13,
+   20.13,
+   21.8,
+   24.0,
+   29.0,
+   35.87,
+   38.0,
+   38.13,
+   46.0,
+   47.0
+  ],
+  "y": [
+   8.05,
+   9.0,
+   11.95,
+   17.2,
+   18.0,
+   19.05,
+   20.29,
+   21.0,
+   21.71,
+   22.95,
+   24.8,
+   27.0,
+   41.0,
+   41.29,
+   42.71,
+   45.0
+  ]
+ },
+ "wordmark": {
+  "text": "Anurag\u2019s Read",
+  "font": "Syne",
+  "weight": 700,
+  "cap": 650,
+  "licence": "/Users/oeuvars/.cache/make-logo/fonts/syne/OFL.txt",
+  "reserved_names": [],
+  "detail": 0
+ },
+ "fonts": {
+  "Syne": "/Users/oeuvars/.cache/make-logo/fonts/syne/OFL.txt"
+ },
+ "title": "Reading lamp",
+ "idea": "A desk lamp bent over the page: the light you read by.",
+ "palette": {
+  "ink": "#161413",
+  "paper": "#fdfbfb",
+  "accent": "#e31e0d",
+  "neutral": "#8a8482",
+  "tint": "#efeceb"
+ }
+}

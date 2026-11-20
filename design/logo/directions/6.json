@@ -81,5 +81,8 @@
   "accent": "#e31e0d",
   "neutral": "#8a8482",
   "tint": "#efeceb"
+ },
+ "lockup": {
+  "wordmark_only": true
  }
 }
