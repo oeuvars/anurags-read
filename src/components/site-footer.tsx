@@ -1,11 +1,17 @@
 import { For } from 'solid-js'
 import { SOURCES, VERDICT_BANDS } from '../posts/constants'
+import { Col, Grid } from './ui/grid'
 import { Table, TableBody, TableCell, TableHead, TableRow } from './ui/table'
 import { Typography } from './ui/typography'
 
 export const SiteFooter = () => (
-  <footer class="mt-[70px] grid grid-cols-1 gap-x-6 gap-y-8 border-t border-line pt-3.5 pb-10 text-[13px] md:grid-cols-2 lg:grid-cols-4">
-    <section class="lg:col-span-2">
+  <Grid
+    as="footer"
+    colsMd={2}
+    colsLg={4}
+    class="mt-[70px] gap-x-6 gap-y-8 border-t border-line pt-3.5 pb-10 text-[13px]"
+  >
+    <Col as="section" spanLg={2}>
       <Typography as="h2" tone="muted" class="pb-2">
         Sources
       </Typography>
@@ -20,8 +26,8 @@ export const SiteFooter = () => (
           )}
         </For>
       </ul>
-    </section>
-    <section class="lg:col-span-2">
+    </Col>
+    <Col as="section" spanLg={2}>
       <Typography as="h2" tone="muted" class="pb-2">
         How posts are scored
       </Typography>
@@ -39,6 +45,6 @@ export const SiteFooter = () => (
           </For>
         </TableBody>
       </Table>
-    </section>
-  </footer>
+    </Col>
+  </Grid>
 )

@@ -3,6 +3,7 @@ import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from
 import type { JSX } from 'solid-js'
 import { SiteFooter } from '../components/site-footer'
 import { Button } from '../components/ui/button'
+import { Grid } from '../components/ui/grid'
 import { Stack } from '../components/ui/stack'
 import { Table, TableBody, TableCell, TableHead, TableRow } from '../components/ui/table'
 import { Typography } from '../components/ui/typography'
@@ -18,14 +19,14 @@ export const Route = createFileRoute('/posts/$postId')({
     meta: [{ title: loaderData ? `${loaderData.title} | Anurag’s Read` : 'Anurag’s Read' }],
   }),
   notFoundComponent: () => (
-    <main class="mx-auto max-w-[980px] px-4 pt-16 sm:px-6">
+    <Stack as="main" align="start" class="mx-auto max-w-[980px] px-4 pt-16 sm:px-6">
       <Typography as="h1" variant="display" class="leading-none sm:text-[40px]">
         Post not found
       </Typography>
       <Link to="/" class="mt-6 inline-block text-sm hover:text-signal">
         Reading list
       </Link>
-    </main>
+    </Stack>
   ),
   component: Article,
 })
@@ -49,7 +50,8 @@ const Prose = (props: { sentences: string[]; per?: number }) => {
   return (
     <For each={paragraphs()}>
       {(paragraph) => (
-        <Typography {...BLOCK_ATTRS} variant="prose" class="mb-3">
+        // The last paragraph drops its margin: flex boxes don't collapse it into the section's.
+        <Typography {...BLOCK_ATTRS} variant="prose" class="mb-3 last:mb-0">
           {paragraph}
         </Typography>
       )}
@@ -86,12 +88,19 @@ const sectionsFor = (post: Post): ArticleSection[] => {
         () => (
           <For each={mechanisms}>
             {(m, i) => (
-              <article id={m.id} class="scroll-mt-20">
-                <Typography {...BLOCK_ATTRS} as="h3" variant="title" class="mt-6 mb-2 leading-tight">
+              <Stack as="article" id={m.id} class="scroll-mt-20">
+                {/* Flex boxes don't collapse margins: 12px here plus the section title's 12px makes the old 24px. */}
+                <Typography
+                  {...BLOCK_ATTRS}
+                  as="h3"
+                  variant="title"
+                  class="mb-2 leading-tight"
+                  classList={{ 'mt-3': i() === 0, 'mt-6': i() > 0 }}
+                >
                   {String(i() + 1).padStart(2, '0')} {m.name}
                 </Typography>
                 <Prose sentences={m.detail} per={4} />
-              </article>
+              </Stack>
             )}
           </For>
         ),
@@ -166,7 +175,7 @@ function Article() {
   const canGoBack = useCanGoBack()
   const [active, setActive] = createSignal<string>()
   let body: HTMLDivElement | undefined
-  let topBar: HTMLElement | undefined
+  let topBar: HTMLDivElement | undefined
 
   const sections = createMemo(() => sectionsFor(post()))
   const headings = createMemo(() => sections().flatMap((s) => [s, ...s.subs]))
@@ -257,12 +266,13 @@ function Article() {
   )
 
   return (
-    <div data-verdict={post().verdict} class="ruled min-h-dvh px-0 sm:px-6 sm:py-10">
-      <article class="mx-auto max-w-[980px] bg-paper px-4 pb-12 sm:border sm:border-ink sm:px-10">
-        <nav
+    <Stack data-verdict={post().verdict} class="ruled min-h-dvh px-0 sm:px-6 sm:py-10">
+      <Stack as="article" class="mx-auto w-full max-w-[980px] bg-paper px-4 pb-12 sm:border sm:border-ink sm:px-10">
+        <Grid
+          as="nav"
           ref={topBar}
           aria-label="Article"
-          class="sticky top-0 z-10 -mx-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-4 border-b border-line bg-paper px-4 py-3 text-sm sm:-mx-10 sm:px-10"
+          class="sticky top-0 z-10 -mx-4 grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-4 border-b border-line bg-paper px-4 py-3 text-sm sm:-mx-10 sm:px-10"
         >
           <Button variant="plain" onClick={goBack}>
             Reading list
@@ -273,10 +283,10 @@ function Article() {
           <a href={post().url} target="_blank" rel="noopener" class="hover:text-signal">
             Read the original
           </a>
-        </nav>
+        </Grid>
 
-        <div ref={body}>
-          <header class="pt-8 pb-10 sm:pt-12">
+        <Stack ref={body}>
+          <Stack as="header" align="start" class="pt-8 pb-10 sm:pt-12">
             <Typography {...BLOCK_ATTRS} as="h1" variant="display">
               <a
                 href={post().url}
@@ -310,11 +320,11 @@ function Article() {
                 <For each={post().topics}>{(topic) => <li class="not-last:after:content-[',']">{topic}</li>}</For>
               </Stack>
             </Show>
-          </header>
+          </Stack>
 
-          <div class="grid grid-cols-1 gap-x-10 md:grid-cols-[200px_minmax(0,1fr)]">
-            <Show when={headings().length > 1} fallback={<div />}>
-              <nav aria-label="On this page" class="mb-10 self-start text-sm md:sticky md:top-20 md:mb-0">
+          <Grid class="gap-x-10 md:grid-cols-[200px_minmax(0,1fr)]">
+            <Show when={headings().length > 1} fallback={<Stack />}>
+              <Stack as="nav" aria-label="On this page" class="mb-10 self-start text-sm md:sticky md:top-20 md:mb-0">
                 <For each={headings()}>
                   {(h) => (
                     <a
@@ -331,30 +341,30 @@ function Article() {
                     </a>
                   )}
                 </For>
-              </nav>
+              </Stack>
             </Show>
 
-            <div>
+            <Stack>
               <For each={sections()}>
                 {(s) => (
-                  <section id={s.id} class="mb-10 scroll-mt-20">
+                  <Stack as="section" id={s.id} class="mb-10 scroll-mt-20">
                     <Typography {...BLOCK_ATTRS} as="h2" variant="small" tone="muted" class="mb-3 border-t border-ink pt-2 font-medium">
                       {s.title}
                     </Typography>
                     {s.body()}
-                  </section>
+                  </Stack>
                 )}
               </For>
 
               <Show when={!hasBreakdown()}>
                 <Typography tone="muted">The detailed breakdown for this post is still being written.</Typography>
               </Show>
-            </div>
-          </div>
-        </div>
+            </Stack>
+          </Grid>
+        </Stack>
 
         <SiteFooter />
-      </article>
-    </div>
+      </Stack>
+    </Stack>
   )
 }

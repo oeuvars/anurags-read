@@ -4,6 +4,7 @@ import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMou
 import { SiteFooter } from '../components/site-footer'
 import { Button, buttonVariants } from '../components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/ui/collapsible'
+import { Grid } from '../components/ui/grid'
 import { Slider, SliderFill, SliderLabel, SliderThumb, SliderTrack, SliderValueLabel } from '../components/ui/slider'
 import { Stack } from '../components/ui/stack'
 import { Table, TableBody, TableCell, TableRow } from '../components/ui/table'
@@ -109,8 +110,8 @@ function ReadingList() {
   })
 
   return (
-    <div class="mx-auto max-w-[1360px] px-4 pt-[22px] sm:px-6">
-      <header class="grid grid-cols-1 items-start gap-x-6 gap-y-5 md:grid-cols-2 lg:grid-cols-4">
+    <Stack class="mx-auto max-w-[1360px] px-4 pt-[22px] sm:px-6">
+      <Grid as="header" colsMd={2} colsLg={4} class="items-start gap-x-6 gap-y-5">
         <Link to="/" class="w-fit">
           <Stack as="span" direction="row" align="center" gap="2.5">
             <span aria-hidden="true" class="size-[22px] shrink-0 rounded-full bg-signal" />
@@ -196,9 +197,9 @@ function ReadingList() {
             </Typography>
           </Show>
         </Stack>
-      </header>
+      </Grid>
 
-      <main class="pt-14 lg:pt-[90px]">
+      <Stack as="main" class="pt-14 lg:pt-[90px]">
         <h2 ref={listHeading} class="sr-only">
           Reading list
         </h2>
@@ -219,10 +220,10 @@ function ReadingList() {
               </ol>
             }
           >
-            <div class="swap grid grid-cols-1 gap-x-6 gap-y-9 md:grid-cols-2 lg:grid-cols-4">
+            <Grid colsMd={2} colsLg={4} class="swap gap-x-6 gap-y-9">
               <For each={[...groups()]}>
                 {([company, group]) => (
-                  <section aria-label={company}>
+                  <Stack as="section" aria-label={company}>
                     <Typography as="h3" variant="caption" tone="muted" class="flex justify-between pb-2 font-medium">
                       <span>{company}</span>
                       <span class="tabular-nums">{group.length}</span>
@@ -234,16 +235,16 @@ function ReadingList() {
                     </Table>
                     <Show when={group.length > LIST_CONFIG.perBlog}>
                       <Button
-                        class="pt-1.5 text-[13px]"
+                        class="self-start pt-1.5 text-[13px]"
                         onClick={() => update({ blogs: [company], sort: 'score' }).then(scrollToList)}
                       >
                         See all {group.length}
                       </Button>
                     </Show>
-                  </section>
+                  </Stack>
                 )}
               </For>
-            </div>
+            </Grid>
           </Show>
         </Show>
 
@@ -261,8 +262,8 @@ function ReadingList() {
         </Stack>
 
         <SiteFooter />
-      </main>
-    </div>
+      </Stack>
+    </Stack>
   )
 }
 
@@ -295,10 +296,12 @@ function PostRow(props: { post: PostSummary }) {
   const isRead = () => !!readMarks()[props.post.id]
 
   return (
-    <li
+    <Grid
+      as="li"
+      colsLg={4}
       data-verdict={props.post.verdict}
       data-read={isRead() || undefined}
-      class="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-6 border-t border-line py-4 lg:grid-cols-4"
+      class="grid-cols-[4.5rem_minmax(0,1fr)] gap-x-6 border-t border-line py-4"
     >
       <Typography class="font-semibold" numeric>
         <span classList={{ 'text-signal': props.post.verdict === 'Must read' }}>{formatScore(props.post.score)}</span>
@@ -349,6 +352,6 @@ function PostRow(props: { post: PostSummary }) {
           <span>{props.post.level}</span>
         </Show>
       </Stack>
-    </li>
+    </Grid>
   )
 }
