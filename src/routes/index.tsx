@@ -88,7 +88,11 @@ function ReadingList() {
     update({ blogs: blogs.includes(company) ? blogs.filter((b) => b !== company) : [...blogs, company] })
   }
 
-  const scrollToList = () => listHeading?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const scrollToList = () =>
+    listHeading?.scrollIntoView({
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    })
 
   onMount(() => {
     loadReadMarks()
@@ -179,7 +183,7 @@ function ReadingList() {
               value={search().min}
               onInput={(e) => update({ min: Number(e.currentTarget.value) })}
             />
-            <output class="w-7 text-ink">{formatScore(search().min)}</output>
+            <output class="w-7 text-ink tabular-nums">{formatScore(search().min)}</output>
           </label>
           <button
             type="button"
@@ -195,7 +199,7 @@ function ReadingList() {
             </button>
           </Show>
           <Show when={posts().length}>
-            <p class="text-muted">
+            <p class="text-muted tabular-nums">
               {rows().length} of {posts().length}
             </p>
           </Show>
@@ -218,18 +222,18 @@ function ReadingList() {
           <Show
             when={search().sort === 'blog'}
             fallback={
-              <ol class="border-b border-line">
+              <ol class="swap border-b border-line">
                 <For each={shown()}>{(post) => <PostRow post={post} />}</For>
               </ol>
             }
           >
-            <div class="grid grid-cols-1 gap-x-6 gap-y-9 md:grid-cols-2 lg:grid-cols-4">
+            <div class="swap grid grid-cols-1 gap-x-6 gap-y-9 md:grid-cols-2 lg:grid-cols-4">
               <For each={[...groups()]}>
                 {([company, group]) => (
                   <section aria-label={company}>
                     <h3 class="flex justify-between pb-2 text-[13px] font-medium text-muted">
                       <span>{company}</span>
-                      <span>{group.length}</span>
+                      <span class="tabular-nums">{group.length}</span>
                     </h3>
                     <ol class="border-b border-line">
                       <For each={group.slice(0, LIST_CONFIG.perBlog)}>{(post) => <IndexRow post={post} />}</For>
@@ -279,11 +283,11 @@ function IndexRow(props: { post: PostSummary }) {
         class="grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-baseline gap-2.5 py-[7px] hover:text-signal"
         classList={{ 'text-muted': !!readMarks()[props.post.id] }}
       >
-        <span class="font-semibold" classList={{ 'text-signal': props.post.verdict === 'Must read' }}>
+        <span class="font-semibold tabular-nums" classList={{ 'text-signal': props.post.verdict === 'Must read' }}>
           {formatScore(props.post.score)}
         </span>
         <span>{props.post.title}</span>
-        <time datetime={props.post.published} class="text-[13px] text-muted">
+        <time datetime={props.post.published} class="text-[13px] text-muted tabular-nums">
           {props.post.published.slice(0, 4)}
         </time>
       </Link>
@@ -302,7 +306,7 @@ function PostRow(props: { post: PostSummary }) {
       data-read={isRead() || undefined}
       class="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-6 border-t border-line py-4 lg:grid-cols-4"
     >
-      <p class="font-semibold">
+      <p class="font-semibold tabular-nums">
         <span classList={{ 'text-signal': props.post.verdict === 'Must read' }}>{formatScore(props.post.score)}</span>
         <span class="block text-[13px] font-normal text-muted">{props.post.verdict}</span>
       </p>
@@ -341,12 +345,12 @@ function PostRow(props: { post: PostSummary }) {
           </button>
         </div>
         <Show when={summaryOpen()}>
-          <ul class="mt-3 max-w-[66ch] border-b border-line">
+          <ul class="enter mt-3 max-w-[66ch] border-b border-line">
             <For each={props.post.summary}>{(sentence) => <li class="border-t border-line py-2">{sentence}</li>}</For>
           </ul>
         </Show>
       </div>
-      <p class="col-start-2 mt-2 text-[13px] text-muted lg:col-start-auto lg:mt-0 lg:text-right">
+      <p class="col-start-2 mt-2 text-[13px] text-muted tabular-nums lg:col-start-auto lg:mt-0 lg:text-right">
         <span class="text-ink">{props.post.company}</span>
         <br />
         <time datetime={props.post.published}>{formatDate(props.post.published)}</time>

@@ -250,7 +250,7 @@ function Article() {
             >
               {post().title}
             </h1>
-            <p class="mt-6 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
+            <p class="mt-6 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted tabular-nums">
               <span class="font-semibold" classList={{ 'text-signal': post().verdict === 'Must read', 'text-ink': post().verdict !== 'Must read' }}>
                 {formatScore(post().score)} {post().verdict}
               </span>

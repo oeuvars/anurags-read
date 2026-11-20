@@ -7,6 +7,8 @@
   --muted: #737373;
   --line: #e3e3e3;
   --signal: #e8200f;
+  /* Strong ease-out: movement starts at once and settles softly. */
+  --ease-snap: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
 }
 
@@ -31,9 +33,42 @@
 }
 
 @layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     @apply bg-paper font-sans text-[15px] leading-[1.35] text-ink antialiased;
-    font-variant-numeric: tabular-nums;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
+  }
+
+  a,
+  button {
+    transition:
+      color 150ms ease,
+      text-decoration-color 150ms ease,
+      transform 160ms var(--ease-snap);
+  }
+
+  button:active {
+    transform: scale(0.97);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button:active {
+      transform: none;
+    }
   }
 
   ::selection {
@@ -83,10 +118,35 @@
 
   /* The block you resume at carries data-resume for a few seconds. */
   [data-block] {
-    @apply rounded-sm transition-colors duration-700;
+    @apply rounded-sm;
+    transition: background-color 700ms ease;
   }
   [data-resume] {
     background: color-mix(in srgb, var(--signal) 12%, transparent);
+  }
+
+  /* Content that mounts on demand (a summary, a switched view) fades in instead of popping. */
+  .enter {
+    transition:
+      opacity 200ms var(--ease-snap),
+      transform 200ms var(--ease-snap);
+    @starting-style {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  .swap {
+    transition: opacity 200ms var(--ease-snap);
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .enter {
+      @starting-style {
+        transform: none;
+      }
+    }
   }
 
   /* The article sheet sits on ruled paper, like the Swiss Design Awards open-call panel. */
