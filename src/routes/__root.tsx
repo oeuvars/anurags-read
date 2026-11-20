@@ -4,9 +4,6 @@ import { HydrationScript } from 'solid-js/web'
 import { Suspense } from 'solid-js'
 import styleCss from '../styles.css?url'
 
-const FAVICON =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23e31e0d'/%3E%3C/svg%3E"
-
 export const Route = createRootRouteWithContext()({
   head: () => ({
     meta: [
@@ -23,7 +20,10 @@ export const Route = createRootRouteWithContext()({
       { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' },
       { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap' },
       { rel: 'stylesheet', href: styleCss },
-      { rel: 'icon', type: 'image/svg+xml', href: FAVICON },
+      // Files in public/: the .ico for browsers without SVG icons, the SVG (dark-mode aware) for the rest.
+      { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
+      { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
     ],
   }),
   shellComponent: RootComponent,
