@@ -3,7 +3,7 @@ import type { SearchSchemaInput } from '@tanstack/solid-router'
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
 import SiteFooter from '../components/SiteFooter'
 import { LIST_CONFIG, LIST_DEFAULTS, MUST_READ_MIN, SOURCES } from '../posts/constants'
-import { formatDate, formatScore } from '../posts/format'
+import { formatDate, formatScore, formatYear } from '../posts/format'
 import { getPosts } from '../posts/server'
 import type { ListSearch, PostSummary, Sort } from '../posts/types'
 import { loadReadMarks, readMarks, toggleRead } from '../reader/storage'
@@ -289,7 +289,7 @@ function IndexRow(props: { post: PostSummary }) {
         </span>
         <span>{props.post.title}</span>
         <time datetime={props.post.published} class="text-[13px] text-muted tabular-nums">
-          {props.post.published.slice(0, 4)}
+          {formatYear(props.post.published)}
         </time>
       </Link>
     </li>

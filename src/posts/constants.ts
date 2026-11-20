@@ -41,10 +41,8 @@ export const LIST_CONFIG = {
   loadAheadPx: 800,
 }
 
-// Fixed locale and UTC so the server render and hydration print the same date.
-export const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
+/** dayjs formats for a post's `published` day. */
+export const DATE_FORMATS = {
+  day: 'D MMM YYYY',
+  year: 'YYYY',
+}
