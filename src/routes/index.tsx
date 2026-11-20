@@ -1,86 +1,242 @@
-import { createFileRoute } from '@tanstack/solid-router'
+import { Link, createFileRoute, stripSearchParams, useNavigate } from '@tanstack/solid-router'
+import type { SearchSchemaInput } from '@tanstack/solid-router'
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
+import SiteFooter from '../components/SiteFooter'
+import { LIST_CONFIG, LIST_DEFAULTS, MUST_READ_MIN, SOURCES } from '../posts/constants'
+import { formatDate, formatScore } from '../posts/format'
+import { getPosts } from '../posts/server'
+import type { ListSearch, PostSummary } from '../posts/types'
+import { loadReadMarks, readMarks, toggleRead } from '../reader/storage'
 
-export const Route = createFileRoute('/')({ component: App })
+export const Route = createFileRoute('/')({
+  // The SearchSchemaInput input type makes every param optional on links to "/"; values are still unchecked URL input.
+  validateSearch: (search: Partial<ListSearch> & SearchSchemaInput): ListSearch => ({
+    blogs: Array.isArray(search.blogs)
+      ? search.blogs.filter((b) => SOURCES.some((s) => s.company === b))
+      : LIST_DEFAULTS.blogs,
+    min:
+      typeof search.min === 'number' && search.min >= 0 && search.min <= 10 ? search.min : LIST_DEFAULTS.min,
+    sort: search.sort === 'date' ? 'date' : 'score',
+    q: typeof search.q === 'string' ? search.q : LIST_DEFAULTS.q,
+    hideRead: search.hideRead === true,
+  }),
+  search: { middlewares: [stripSearchParams(LIST_DEFAULTS)] },
+  loader: () => getPosts(),
+  component: ReadingList,
+})
 
-function App() {
+function ReadingList() {
+  const posts = Route.useLoaderData()
+  const search = Route.useSearch()
+  const navigate = useNavigate({ from: Route.fullPath })
+  let listHeading: HTMLHeadingElement | undefined
+  let sentinel: HTMLDivElement | undefined
+  let searchTimer: ReturnType<typeof setTimeout> | undefined
+
+  const update = (patch: Partial<ListSearch>) =>
+    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true, resetScroll: false })
+
+  const counts = createMemo(() =>
+    posts().reduce<Record<string, number>>((acc, p) => {
+      acc[p.company] = (acc[p.company] ?? 0) + 1
+      return acc
+    }, {}),
+  )
+
+  const rows = createMemo(() => {
+    const { blogs, min, sort, q, hideRead } = search()
+    const needle = q.trim().toLowerCase()
+    const read = readMarks()
+    return posts()
+      .filter(
+        (p) =>
+          (!blogs.length || blogs.includes(p.company)) &&
+          p.score >= min &&
+          !(hideRead && read[p.id]) &&
+          (!needle ||
+            [p.title, p.why, p.company, ...p.topics, ...p.summary].join(' ').toLowerCase().includes(needle)),
+      )
+      .sort((a, b) =>
+        sort === 'date'
+          ? b.published.localeCompare(a.published) || b.score - a.score
+          : b.score - a.score || b.published.localeCompare(a.published),
+      )
+  })
+
+  // Filter changes start the list over at one page; marking a post as read keeps the current length.
+  const [limit, setLimit] = createSignal(LIST_CONFIG.pageSize)
+  const filterKey = createMemo(() => JSON.stringify(search()))
+  createEffect(on(filterKey, () => setLimit(LIST_CONFIG.pageSize), { defer: true }))
+  const shown = createMemo(() => rows().slice(0, limit()))
+  const loadMore = () => setLimit((n) => Math.min(rows().length, n + LIST_CONFIG.pageSize))
+
+  const toggleBlog = (company: string) => {
+    const { blogs } = search()
+    update({ blogs: blogs.includes(company) ? blogs.filter((b) => b !== company) : [...blogs, company] })
+  }
+
+  const scrollToList = () => listHeading?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+  onMount(() => {
+    loadReadMarks()
+    const observer = new IntersectionObserver(
+      (entries) => entries.some((e) => e.isIntersecting) && loadMore(),
+      { rootMargin: `0px 0px ${LIST_CONFIG.loadAheadPx}px 0px` },
+    )
+    if (sentinel) observer.observe(sentinel)
+    onCleanup(() => {
+      observer.disconnect()
+      clearTimeout(searchTimer)
+    })
+  })
+
   return (
-    <main class="page-wrap px-4 pb-8 pt-14">
-      <section class="island-shell rise-in relative overflow-hidden rounded-[2rem] px-6 py-10 sm:px-10 sm:py-14">
-        <div class="pointer-events-none absolute -left-20 -top-24 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(79,184,178,0.32),transparent_66%)]" />
-        <div class="pointer-events-none absolute -bottom-20 -right-20 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(47,106,74,0.18),transparent_66%)]" />
-        <p class="island-kicker mb-3">TanStack Start Base Template</p>
-        <h1 class="display-title mb-5 max-w-3xl text-4xl leading-[1.02] font-bold tracking-tight text-[var(--sea-ink)] sm:text-6xl">
-          Start simple, ship quickly.
-        </h1>
-        <p class="mb-8 max-w-2xl text-base text-[var(--sea-ink-soft)] sm:text-lg">
-          This base starter intentionally keeps things light: two routes, clean
-          structure, and the essentials you need to build from scratch.
-        </p>
-        <div class="flex flex-wrap gap-3">
-          <a
-            href="/about"
-            class="rounded-full border border-[rgba(50,143,151,0.3)] bg-[rgba(79,184,178,0.14)] px-5 py-2.5 text-sm font-semibold text-[var(--lagoon-deep)] no-underline transition hover:-translate-y-0.5 hover:bg-[rgba(79,184,178,0.24)]"
-          >
-            About This Starter
-          </a>
-          <a
-            href="https://tanstack.com/router"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="rounded-full border border-[rgba(23,58,64,0.2)] bg-white/50 px-5 py-2.5 text-sm font-semibold text-[var(--sea-ink)] no-underline transition hover:-translate-y-0.5 hover:border-[rgba(23,58,64,0.35)]"
-          >
-            Router Guide
-          </a>
+    <>
+      <header>
+        <h1>The engineering posts worth your time</h1>
+        <button type="button" onClick={() => update({ min: MUST_READ_MIN, sort: 'score' }).then(scrollToList)}>
+          Show must-reads
+        </button>
+        <button type="button" onClick={() => update({ sort: 'date' }).then(scrollToList)}>
+          Newest first
+        </button>
+      </header>
+
+      <main>
+        <h2 ref={listHeading}>Reading list</h2>
+        <Show when={posts().length}>
+          <p>
+            {rows().length} of {posts().length}
+          </p>
+        </Show>
+
+        <section aria-label="Filters">
+          <div role="group" aria-label="Blogs">
+            <button
+              type="button"
+              aria-pressed={search().blogs.length === 0}
+              onClick={() => update({ blogs: [] })}
+            >
+              All blogs <span>{posts().length}</span>
+            </button>
+            <For each={SOURCES}>
+              {(source) => (
+                <button
+                  type="button"
+                  aria-pressed={search().blogs.includes(source.company)}
+                  onClick={() => toggleBlog(source.company)}
+                >
+                  {source.company} <span>{counts()[source.company] ?? 0}</span>
+                </button>
+              )}
+            </For>
+          </div>
+
+          <input
+            type="search"
+            placeholder="Search titles, topics and summaries"
+            aria-label="Search posts"
+            value={untrack(() => search().q)}
+            onInput={(e) => {
+              const q = e.currentTarget.value
+              clearTimeout(searchTimer)
+              searchTimer = setTimeout(() => update({ q }), LIST_CONFIG.searchDebounceMs)
+            }}
+          />
+
+          <label>
+            Min score
+            <input
+              type="range"
+              min="0"
+              max="10"
+              step="0.5"
+              value={search().min}
+              onInput={(e) => update({ min: Number(e.currentTarget.value) })}
+            />
+            <output>{formatScore(search().min)}</output>
+          </label>
+
+          <div role="group" aria-label="Sort">
+            <button type="button" aria-pressed={search().sort === 'score'} onClick={() => update({ sort: 'score' })}>
+              Top scored
+            </button>
+            <button type="button" aria-pressed={search().sort === 'date'} onClick={() => update({ sort: 'date' })}>
+              Newest
+            </button>
+          </div>
+
+          <button type="button" aria-pressed={search().hideRead} onClick={() => update({ hideRead: !search().hideRead })}>
+            Hide read
+          </button>
+        </section>
+
+        <Show
+          when={rows().length}
+          fallback={<p>{posts().length ? 'Nothing matches these filters' : 'No posts yet'}</p>}
+        >
+          <ol>
+            <For each={shown()}>{(post) => <PostRow post={post} />}</For>
+          </ol>
+        </Show>
+
+        <div ref={sentinel} hidden={shown().length >= rows().length}>
+          <span>
+            Showing {shown().length} of {rows().length}
+          </span>
+          <button type="button" onClick={loadMore}>
+            Load more
+          </button>
         </div>
-      </section>
 
-      <section class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          [
-            'Type-Safe Routing',
-            'Routes and links stay in sync across every page.',
-          ],
-          [
-            'Server Functions',
-            'Call server code from your UI without creating API boilerplate.',
-          ],
-          [
-            'Streaming by Default',
-            'Ship progressively rendered responses for faster experiences.',
-          ],
-          [
-            'Tailwind Native',
-            'Design quickly with utility-first styling and reusable tokens.',
-          ],
-        ].map(([title, desc], index) => (
-          <article
-            class="island-shell feature-card rise-in rounded-2xl p-5"
-            style={{ 'animation-delay': `${index * 90 + 80}ms` }}
-          >
-            <h2 class="mb-2 text-base font-semibold text-[var(--sea-ink)]">
-              {title}
-            </h2>
-            <p class="m-0 text-sm text-[var(--sea-ink-soft)]">{desc}</p>
-          </article>
-        ))}
-      </section>
+        <SiteFooter />
+      </main>
+    </>
+  )
+}
 
-      <section class="island-shell mt-8 rounded-2xl p-6">
-        <p class="island-kicker mb-2">Quick Start</p>
-        <ul class="m-0 list-disc space-y-2 pl-5 text-sm text-[var(--sea-ink-soft)]">
-          <li>
-            Edit <code>src/routes/index.tsx</code> to customize the home page.
-          </li>
-          <li>
-            Update <code>src/components/Header.tsx</code> for navigation and
-            product links.
-          </li>
-          <li>
-            Add routes in <code>src/routes</code> and tweak visual tokens in{' '}
-            <code>src/styles.css</code>.
-          </li>
+function PostRow(props: { post: PostSummary }) {
+  const [summaryOpen, setSummaryOpen] = createSignal(false)
+  const isRead = () => !!readMarks()[props.post.id]
+
+  return (
+    <li data-verdict={props.post.verdict} data-read={isRead() || undefined}>
+      <p>
+        {formatScore(props.post.score)}/10 {props.post.verdict}
+      </p>
+      <h3>
+        <Link to="/posts/$postId" params={{ postId: props.post.id }}>
+          {props.post.title}
+        </Link>
+      </h3>
+      <p>
+        <span>{props.post.company}</span> <time datetime={props.post.published}>{formatDate(props.post.published)}</time>
+        <Show when={props.post.minutes}> {props.post.minutes} min read</Show>
+        <Show when={props.post.level}> {props.post.level}</Show>
+      </p>
+      <Show when={props.post.why}>
+        <p>{props.post.why}</p>
+      </Show>
+      <Show when={props.post.topics.length}>
+        <ul>
+          <For each={props.post.topics}>{(topic) => <li>{topic}</li>}</For>
         </ul>
-      </section>
-    </main>
+      </Show>
+      <div>
+        <Show when={props.post.summary.length}>
+          <button type="button" aria-expanded={summaryOpen()} onClick={() => setSummaryOpen((open) => !open)}>
+            {summaryOpen() ? 'Hide summary' : 'Summarize'}
+          </button>
+        </Show>
+        <button type="button" aria-pressed={isRead()} onClick={() => toggleRead(props.post.id)}>
+          {isRead() ? 'Read' : 'Mark as read'}
+        </button>
+      </div>
+      <Show when={summaryOpen()}>
+        <ul>
+          <For each={props.post.summary}>{(sentence) => <li>{sentence}</li>}</For>
+        </ul>
+      </Show>
+    </li>
   )
 }
