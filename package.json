@@ -7,7 +7,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "cf deploy",
-    "lint": "oxlint --deny-warnings"
+    "lint": "oxlint --deny-warnings",
+    "export-posts": "bun pipeline/scripts/export-posts.ts",
+    "narrate": "bun pipeline/scripts/narrate-posts.ts"
   },
   "dependencies": {
     "@kobalte/core": "0.13.11",

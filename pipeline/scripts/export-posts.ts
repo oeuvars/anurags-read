@@ -4,13 +4,13 @@
  * Export first from a Claude session with ArtifactData:
  *   action "list", url https://claude.ai/artifact/MFvqd3gxfkeujswPEkvtXe, collection "posts",
  *   query.limit 1000, out_dir EXPORT_DIR (repeat with query.cursor while next_cursor is returned)
- * Then: bun pipeline/scripts/export-posts.ts EXPORT_DIR/posts data/posts.json
+ * Then: bun run export-posts EXPORT_DIR/posts data/posts.json
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 const [src, out] = process.argv.slice(2)
-if (!src || !out) throw new Error('Usage: bun pipeline/scripts/export-posts.ts <export dir>/posts data/posts.json')
+if (!src || !out) throw new Error('Usage: bun run export-posts <export dir>/posts data/posts.json')
 
 const posts = readdirSync(src)
   .filter((name) => name.endsWith('.json'))

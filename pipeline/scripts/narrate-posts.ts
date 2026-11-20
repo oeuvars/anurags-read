@@ -3,7 +3,7 @@
  *
  * A post is narrated again only when its breakdown, the rules or the model settings change, so
  * reruns cost nothing for posts already done. Needs ANTHROPIC_API_KEY or an `ant auth login` profile.
- * Usage: bun pipeline/scripts/narrate-posts.ts [post id ...]
+ * Usage: bun run narrate [post id ...]
  */
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'

@@ -9,7 +9,7 @@ Sync the reading list data in /Users/oeuvars/Documents/projects/anurags-read fro
 1. Load the ArtifactData tool with ToolSearch "select:ArtifactData".
 2. Make a new empty export directory with `mktemp -d`.
 3. Call ArtifactData action "list", url "https://claude.ai/artifact/MFvqd3gxfkeujswPEkvtXe", collection "posts", query.limit 1000, out_dir set to the export directory. While the result returns a next_cursor, call it again with query.cursor set to that value and the same out_dir.
-4. From the repo root, note the current count with `bun -e "console.log((await Bun.file('data/posts.json').json()).length)"`, then run `bun pipeline/scripts/export-posts.ts <export dir>/posts data/posts.json`.
+4. From the repo root, note the current count with `bun -e "console.log((await Bun.file('data/posts.json').json()).length)"`, then run `bun run export-posts <export dir>/posts data/posts.json`.
 5. Posts are never deleted, so a lower count means the export is incomplete. If the new count is lower than the old count, run `git checkout -- data/posts.json` and stop.
 6. If `git diff --quiet -- data/posts.json` exits 0, nothing changed; stop.
 7. Otherwise stage only data/posts.json and commit with the message `chore(data): sync posts from artifact` and a body line `<new count> posts, <new minus old> added`. Add no Co-Authored-By or other attribution lines. Do not push and do not touch any other file.
