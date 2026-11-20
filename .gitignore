@@ -13,3 +13,4 @@ __unconfig*
 .cloudflare
 .dev.vars*
 .env*
+data/audio
