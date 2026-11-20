@@ -110,18 +110,18 @@ function ReadingList() {
   })
 
   return (
-    <Stack class="mx-auto max-w-[1360px] px-4 pt-[22px] sm:px-6">
+    <Stack class="mx-auto max-w-340 px-4 pt-5.5 sm:px-6">
       <Grid as="header" colsMd={2} colsLg={4} class="items-start gap-x-6 gap-y-5">
         <Link to="/" class="w-fit">
           <Stack as="span" direction="row" align="center" gap="2.5">
-            <span aria-hidden="true" class="size-[22px] shrink-0 rounded-full bg-signal" />
+            <span aria-hidden="true" class="size-5.5 shrink-0 rounded-full bg-signal" />
             <Typography as="span" variant="brand">
               Anurag’s Read
             </Typography>
           </Stack>
         </Link>
 
-        <Typography as="div" variant="headline" tone="muted" class="md:order-last md:col-span-2 lg:order-none">
+        <Typography as="div" variant="headline" tone="muted" class="md:order-last md:col-span-2 lg:order-0">
           <h1 class="inline">
             <Button variant="plain" onClick={() => update({ min: MUST_READ_MIN, sort: 'score' }).then(scrollToList)}>
               {mustReads()} must-reads
@@ -147,7 +147,7 @@ function ReadingList() {
 
         <Stack as="section" aria-label="Filters" gap="1.5" class="text-sm md:items-end md:text-right lg:col-start-4">
           <TextField
-            class="w-full md:max-w-[240px]"
+            class="w-full md:max-w-60"
             defaultValue={untrack(() => search().q)}
             onChange={(q) => {
               clearTimeout(searchTimer)
@@ -199,7 +199,7 @@ function ReadingList() {
         </Stack>
       </Grid>
 
-      <Stack as="main" class="pt-14 lg:pt-[90px]">
+      <Stack as="main" class="pt-14 lg:pt-22.5">
         <h2 ref={listHeading} class="sr-only">
           Reading list
         </h2>
@@ -277,7 +277,7 @@ function IndexRow(props: { post: PostSummary }) {
       >
         {formatScore(props.post.score)}
       </TableCell>
-      <TableCell class="py-[7px] pr-2.5">
+      <TableCell class="py-1.75 pr-2.5">
         <Link to="/posts/$postId" params={{ postId: props.post.id }} class="after:absolute after:inset-0">
           {props.post.title}
         </Link>

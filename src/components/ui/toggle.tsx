@@ -11,7 +11,7 @@ import { cn } from '../../lib/utils'
 const toggleVariants = cva('cursor-pointer whitespace-nowrap', {
   variants: {
     variant: {
-      quiet: 'text-muted hover:text-ink data-[pressed]:text-ink',
+      quiet: 'text-muted hover:text-ink data-pressed:text-ink',
       underline: 'text-muted underline decoration-line underline-offset-4 hover:text-ink',
     },
   },

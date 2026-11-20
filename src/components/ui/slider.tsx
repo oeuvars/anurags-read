@@ -27,7 +27,7 @@ const SliderTrack = <T extends ValidComponent = 'div'>(props: PolymorphicProps<T
   return (
     <Track
       class={cn(
-        'relative h-[2px] cursor-pointer rounded-[1px] bg-line before:absolute before:inset-x-0 before:-inset-y-[9px]',
+        'relative h-0.5 cursor-pointer rounded-[1px] bg-line before:absolute before:inset-x-0 before:-inset-y-2.25',
         local.class,
       )}
       {...others}
@@ -50,7 +50,7 @@ const SliderThumb = <T extends ValidComponent = 'span'>(props: PolymorphicProps<
   return (
     <Thumb
       class={cn(
-        'top-[-6px] block size-3.5 rounded-full bg-ink shadow-[0_0_0_3px_var(--paper)] transition-transform duration-[160ms] ease-[var(--ease-snap)]',
+        '-top-1.5 block size-3.5 rounded-full bg-ink shadow-[0_0_0_3px_var(--paper)] transition-transform duration-160 ease-(--ease-snap)',
         'active:scale-115 pointer-fine:hover:scale-115 motion-reduce:transition-none motion-reduce:active:scale-100 motion-reduce:hover:scale-100',
         'focus-visible:shadow-[0_0_0_3px_var(--paper),0_0_0_5px_var(--signal)] focus-visible:outline-none',
         local.class,

@@ -9,7 +9,7 @@ export const SiteFooter = () => (
     as="footer"
     colsMd={2}
     colsLg={4}
-    class="mt-[70px] gap-x-6 gap-y-8 border-t border-line pt-3.5 pb-10 text-[13px]"
+    class="mt-17.5 gap-x-6 gap-y-8 border-t border-line pt-3.5 pb-10 text-[13px]"
   >
     <Col as="section" spanLg={2}>
       <Typography as="h2" tone="muted" class="pb-2">

@@ -16,7 +16,7 @@ const typographyVariants = cva('', {
       /** The header sentence on the reading list. */
       headline: 'text-[24px] leading-[1.15] font-semibold tracking-[-0.02em] sm:text-[28px] sm:leading-[1.12]',
       /** The one-line reason a post is worth reading, under an article title. */
-      lead: 'text-[22px] leading-[1.25] font-medium tracking-[-0.01em] sm:text-[24px]',
+      lead: 'text-[22px] leading-tight font-medium tracking-[-0.01em] sm:text-[24px]',
       /** A post title in a list, a mechanism heading in a breakdown. */
       title: 'text-[19px] leading-[1.2] font-semibold tracking-[-0.01em]',
       /** Long-form breakdown text. */

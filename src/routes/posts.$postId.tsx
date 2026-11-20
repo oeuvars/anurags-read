@@ -19,7 +19,7 @@ export const Route = createFileRoute('/posts/$postId')({
     meta: [{ title: loaderData ? `${loaderData.title} | Anurag’s Read` : 'Anurag’s Read' }],
   }),
   notFoundComponent: () => (
-    <Stack as="main" align="start" class="mx-auto max-w-[980px] px-4 pt-16 sm:px-6">
+    <Stack as="main" align="start" class="mx-auto max-w-245 px-4 pt-16 sm:px-6">
       <Typography as="h1" variant="display" class="leading-none sm:text-[40px]">
         Post not found
       </Typography>
@@ -63,7 +63,7 @@ const Marks = (props: { items: string[] }) => (
   <ul class="border-b border-line">
     <For each={props.items}>
       {(item) => (
-        <Typography {...BLOCK_ATTRS} as="li" variant="prose" class="max-w-none border-t border-line py-2.5 leading-[1.5]">
+        <Typography {...BLOCK_ATTRS} as="li" variant="prose" class="max-w-none border-t border-line py-2.5 leading-normal">
           {item}
         </Typography>
       )}
@@ -267,7 +267,7 @@ function Article() {
 
   return (
     <Stack data-verdict={post().verdict} class="ruled min-h-dvh px-0 sm:px-6 sm:py-10">
-      <Stack as="article" class="mx-auto w-full max-w-[980px] bg-paper px-4 pb-12 sm:border sm:border-ink sm:px-10">
+      <Stack as="article" class="mx-auto w-full max-w-245 bg-paper px-4 pb-12 sm:border sm:border-ink sm:px-10">
         <Grid
           as="nav"
           ref={topBar}
@@ -292,7 +292,7 @@ function Article() {
                 href={post().url}
                 target="_blank"
                 rel="noopener"
-                class="underline decoration-[3px] underline-offset-[10px] hover:decoration-signal"
+                class="underline decoration-[3px] underline-offset-10 hover:decoration-signal"
               >
                 {post().title}
               </a>
