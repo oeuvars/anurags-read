@@ -2,10 +2,10 @@ import { Link, createFileRoute, useCanGoBack, useNavigate, useRouter } from '@ta
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
 import type { JSX } from 'solid-js'
 import SiteFooter from '../components/SiteFooter'
-import { READER_CONFIG } from '../posts/constants'
 import { formatDate, formatScore } from '../posts/format'
 import { getPost } from '../posts/server'
 import type { Post } from '../posts/types'
+import { BLOCK_ATTRS, READER_CONFIG } from '../reader/constants'
 import { loadPosition, savePosition } from '../reader/storage'
 
 export const Route = createFileRoute('/posts/$postId')({
@@ -34,21 +34,18 @@ interface ArticleSection extends Heading {
   body: () => JSX.Element
 }
 
-// Readable blocks carry `data-block`; a saved reading position is an index into them.
-const BLOCK = { 'data-block': '' }
-
 const Prose = (props: { sentences: string[]; per?: number }) => {
   const per = () => props.per ?? 3
   const paragraphs = () =>
     Array.from({ length: Math.ceil(props.sentences.length / per()) }, (_, i) =>
       props.sentences.slice(i * per(), (i + 1) * per()).join(' '),
     )
-  return <For each={paragraphs()}>{(paragraph) => <p {...BLOCK}>{paragraph}</p>}</For>
+  return <For each={paragraphs()}>{(paragraph) => <p {...BLOCK_ATTRS}>{paragraph}</p>}</For>
 }
 
 const Marks = (props: { items: string[] }) => (
   <ul>
-    <For each={props.items}>{(item) => <li {...BLOCK}>{item}</li>}</For>
+    <For each={props.items}>{(item) => <li {...BLOCK_ATTRS}>{item}</li>}</For>
   </ul>
 )
 
@@ -70,7 +67,7 @@ const sectionsFor = (post: Post): ArticleSection[] => {
           <For each={mechanisms}>
             {(m, i) => (
               <article id={m.id} class="scroll-mt-20">
-                <h3 {...BLOCK}>
+                <h3 {...BLOCK_ATTRS}>
                   {String(i() + 1).padStart(2, '0')} {m.name}
                 </h3>
                 <Prose sentences={m.detail} per={4} />
@@ -83,7 +80,7 @@ const sectionsFor = (post: Post): ArticleSection[] => {
       ...section('s-dec', 'Design decisions', deep.decisions.length, () => (
         <For each={deep.decisions}>
           {(d) => (
-            <dl {...BLOCK} class="decision">
+            <dl {...BLOCK_ATTRS} class="decision">
               <dt>Chose</dt>
               <dd>{d.choice}</dd>
               <Show when={d.rejected}>
@@ -106,8 +103,8 @@ const sectionsFor = (post: Post): ArticleSection[] => {
           <For each={deep.glossary}>
             {(g) => (
               <>
-                <dt {...BLOCK}>{g.term}</dt>
-                <dd {...BLOCK}>{g.meaning}</dd>
+                <dt {...BLOCK_ATTRS}>{g.term}</dt>
+                <dd {...BLOCK_ATTRS}>{g.meaning}</dd>
               </>
             )}
           </For>
@@ -244,7 +241,7 @@ function Article() {
 
         <div ref={body}>
           <header class="pt-8 pb-10 sm:pt-12">
-            <h1 {...BLOCK} class="text-[40px] leading-[1.02] font-medium tracking-[-0.035em] sm:text-[clamp(44px,6vw,76px)]">
+            <h1 {...BLOCK_ATTRS} class="text-[40px] leading-[1.02] font-medium tracking-[-0.035em] sm:text-[clamp(44px,6vw,76px)]">
               <a
                 href={post().url}
                 target="_blank"
@@ -268,7 +265,7 @@ function Article() {
               </Show>
             </p>
             <Show when={post().why}>
-              <p {...BLOCK} class="mt-6 max-w-[36ch] text-[22px] leading-[1.25] font-medium tracking-[-0.01em] sm:text-[24px]">
+              <p {...BLOCK_ATTRS} class="mt-6 max-w-[36ch] text-[22px] leading-[1.25] font-medium tracking-[-0.01em] sm:text-[24px]">
                 {post().why}
               </p>
             </Show>
@@ -305,7 +302,7 @@ function Article() {
               <For each={sections()}>
                 {(s) => (
                   <section id={s.id}>
-                    <h2 {...BLOCK}>{s.title}</h2>
+                    <h2 {...BLOCK_ATTRS}>{s.title}</h2>
                     {s.body()}
                   </section>
                 )}

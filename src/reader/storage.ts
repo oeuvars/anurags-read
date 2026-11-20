@@ -1,9 +1,6 @@
 import { createSignal } from 'solid-js'
-import { READER_CONFIG } from '../posts/constants'
+import { READER_CONFIG, STORAGE_KEYS } from './constants'
 import type { ReadingPosition } from './types'
-
-const READ_KEY = 'anurags-read:read'
-const POSITIONS_KEY = 'anurags-read:positions'
 
 // localStorage throws in private windows and when site data is blocked; treat that as empty storage.
 const load = <T,>(key: string, fallback: T): T => {
@@ -26,21 +23,21 @@ const [readMarks, setReadMarks] = createSignal<Record<string, true>>({})
 
 export { readMarks }
 
-export const loadReadMarks = () => setReadMarks(load(READ_KEY, {}))
+export const loadReadMarks = () => setReadMarks(load(STORAGE_KEYS.read, {}))
 
 export const toggleRead = (id: string) => {
   const { [id]: wasRead, ...rest } = readMarks()
   const next = wasRead ? rest : { ...rest, [id]: true as const }
   setReadMarks(next)
-  save(READ_KEY, next)
+  save(STORAGE_KEYS.read, next)
 }
 
 export const loadPosition = (id: string): ReadingPosition | undefined =>
-  load<Record<string, ReadingPosition>>(POSITIONS_KEY, {})[id]
+  load<Record<string, ReadingPosition>>(STORAGE_KEYS.positions, {})[id]
 
 export const savePosition = (id: string, position: ReadingPosition) => {
-  const kept = Object.entries({ ...load<Record<string, ReadingPosition>>(POSITIONS_KEY, {}), [id]: position })
+  const kept = Object.entries({ ...load<Record<string, ReadingPosition>>(STORAGE_KEYS.positions, {}), [id]: position })
     .sort(([, a], [, b]) => b.t - a.t)
     .slice(0, READER_CONFIG.maxSavedPositions)
-  save(POSITIONS_KEY, Object.fromEntries(kept))
+  save(STORAGE_KEYS.positions, Object.fromEntries(kept))
 }

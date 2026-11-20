@@ -41,12 +41,10 @@ export const LIST_CONFIG = {
   loadAheadPx: 800,
 }
 
-export const READER_CONFIG = {
-  /** Reading positions kept in localStorage; the oldest are dropped first. */
-  maxSavedPositions: 200,
-  savePositionDebounceMs: 250,
-  /** How long the block you resumed at keeps its `data-resume` attribute. */
-  resumeMarkMs: 5000,
-  /** Distance below the viewport top at which a section counts as current. */
-  spyLinePx: 120,
-}
+// Fixed locale and UTC so the server render and hydration print the same date.
+export const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
