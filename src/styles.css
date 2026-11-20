@@ -135,12 +135,4 @@
       }
     }
   }
-
-  /* The article sheet sits on ruled paper, like the Swiss Design Awards open-call panel. */
-  .ruled {
-    background-image: repeating-linear-gradient(
-      transparent 0 19px,
-      color-mix(in srgb, var(--line) 50%, transparent) 19px 20px
-    );
-  }
 }

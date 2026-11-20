@@ -15,12 +15,15 @@ export const SOURCES = [
   { company: 'AWS', url: 'https://www.allthingsdistributed.com/' },
 ] as const
 
+/** Best first. `min` is the lowest score in the band; the article's score line spaces the bands by it. */
 export const VERDICT_BANDS = [
-  { verdict: 'Must read', range: '8.5 to 10' },
-  { verdict: 'Worth reading', range: '7.0 to 8.4' },
-  { verdict: 'Skim', range: '5.0 to 6.9' },
-  { verdict: 'Skip', range: '0 to 4.9' },
+  { verdict: 'Must read', range: '8.5 to 10', min: 8.5 },
+  { verdict: 'Worth reading', range: '7.0 to 8.4', min: 7 },
+  { verdict: 'Skim', range: '5.0 to 6.9', min: 5 },
+  { verdict: 'Skip', range: '0 to 4.9', min: 0 },
 ] as const
+
+export const MAX_SCORE = 10
 
 /** Every verdict, best first. */
 export const VERDICTS = VERDICT_BANDS.map((band) => band.verdict)
