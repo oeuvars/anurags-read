@@ -1,9 +1,9 @@
 import { Link, createFileRoute, stripSearchParams, useNavigate } from '@tanstack/solid-router'
 import type { SearchSchemaInput } from '@tanstack/solid-router'
+import { Collapsible } from '@kobalte/core/collapsible'
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
 import { SiteFooter } from '../components/site-footer'
 import { Button, buttonVariants } from '../components/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/ui/collapsible'
 import { Grid } from '../components/ui/grid'
 import { Slider, SliderFill, SliderLabel, SliderThumb, SliderTrack, SliderValueLabel } from '../components/ui/slider'
 import { Stack } from '../components/ui/stack'
@@ -327,17 +327,17 @@ function PostRow(props: { post: PostSummary }) {
         </Show>
         <Stack direction="row" gap="4" class="mt-2.5 text-[13px]">
           <Show when={props.post.summary.length}>
-            <CollapsibleTrigger class={buttonVariants({ variant: 'underline' })}>
+            <Collapsible.Trigger class={buttonVariants({ variant: 'underline' })}>
               {summaryOpen() ? 'Hide summary' : 'Summarize'}
-            </CollapsibleTrigger>
+            </Collapsible.Trigger>
           </Show>
           <Toggle variant="underline" pressed={isRead()} onChange={() => toggleRead(props.post.id)}>
             {isRead() ? 'Read' : 'Mark as read'}
           </Toggle>
         </Stack>
-        <CollapsibleContent as="ul" class="enter mt-3 max-w-[66ch] border-b border-line">
+        <Collapsible.Content as="ul" class="enter mt-3 max-w-[66ch] border-b border-line">
           <For each={props.post.summary}>{(sentence) => <li class="border-t border-line py-2">{sentence}</li>}</For>
-        </CollapsibleContent>
+        </Collapsible.Content>
       </Collapsible>
       <Stack as="p" class="col-start-2 mt-2 text-[13px] text-muted tabular-nums lg:col-start-auto lg:mt-0 lg:text-right">
         <span class="text-ink">{props.post.company}</span>

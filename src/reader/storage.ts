@@ -19,16 +19,17 @@ const save = ({ key, value }: { key: string; value: unknown }) => {
 }
 
 // Starts empty so server and client render the same markup; `loadReadMarks` fills it after hydration.
-const [readMarks, setReadMarks] = createSignal<Record<string, true>>({})
+// The setter stays private so every write goes through toggleRead or loadReadMarks.
+const [marks, setMarks] = createSignal<Record<string, true>>({})
 
-export { readMarks }
+export const readMarks = () => marks()
 
-export const loadReadMarks = () => setReadMarks(load({ key: STORAGE_KEYS.read, fallback: {} }))
+export const loadReadMarks = () => setMarks(load({ key: STORAGE_KEYS.read, fallback: {} }))
 
 export const toggleRead = (id: string) => {
-  const { [id]: wasRead, ...rest } = readMarks()
+  const { [id]: wasRead, ...rest } = marks()
   const next = wasRead ? rest : { ...rest, [id]: true as const }
-  setReadMarks(next)
+  setMarks(next)
   save({ key: STORAGE_KEYS.read, value: next })
 }
 

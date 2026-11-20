@@ -14,7 +14,7 @@ import { cn } from '../../lib/utils'
 
 type RangeProps<T extends ValidComponent = 'div'> = SliderRootProps<T> & { class?: string }
 
-const Slider = <T extends ValidComponent = 'div'>(props: PolymorphicProps<T, RangeProps<T>>) => {
+export const Slider = <T extends ValidComponent = 'div'>(props: PolymorphicProps<T, RangeProps<T>>) => {
   const [local, others] = splitProps(props as RangeProps, ['class'])
   return <Root class={cn('relative flex touch-none items-center select-none', local.class)} {...others} />
 }
@@ -22,7 +22,7 @@ const Slider = <T extends ValidComponent = 'div'>(props: PolymorphicProps<T, Ran
 type RangeTrackProps<T extends ValidComponent = 'div'> = SliderTrackProps<T> & { class?: string }
 
 // A 2px rule like the page's hairlines; the 20px hit area keeps it easy to grab.
-const SliderTrack = <T extends ValidComponent = 'div'>(props: PolymorphicProps<T, RangeTrackProps<T>>) => {
+export const SliderTrack = <T extends ValidComponent = 'div'>(props: PolymorphicProps<T, RangeTrackProps<T>>) => {
   const [local, others] = splitProps(props as RangeTrackProps, ['class'])
   return (
     <Track
@@ -37,7 +37,7 @@ const SliderTrack = <T extends ValidComponent = 'div'>(props: PolymorphicProps<T
 
 type RangeFillProps<T extends ValidComponent = 'div'> = SliderFillProps<T> & { class?: string }
 
-const SliderFill = <T extends ValidComponent = 'div'>(props: PolymorphicProps<T, RangeFillProps<T>>) => {
+export const SliderFill = <T extends ValidComponent = 'div'>(props: PolymorphicProps<T, RangeFillProps<T>>) => {
   const [local, others] = splitProps(props as RangeFillProps, ['class'])
   return <Fill class={cn('absolute h-full rounded-[1px] bg-ink', local.class)} {...others} />
 }
@@ -45,7 +45,7 @@ const SliderFill = <T extends ValidComponent = 'div'>(props: PolymorphicProps<T,
 type RangeThumbProps<T extends ValidComponent = 'span'> = SliderThumbProps<T> & { class?: string }
 
 // Red stays reserved for must-read scores; on the slider it only appears as the focus ring.
-const SliderThumb = <T extends ValidComponent = 'span'>(props: PolymorphicProps<T, RangeThumbProps<T>>) => {
+export const SliderThumb = <T extends ValidComponent = 'span'>(props: PolymorphicProps<T, RangeThumbProps<T>>) => {
   const [local, others] = splitProps(props as RangeThumbProps, ['class'])
   return (
     <Thumb
@@ -64,16 +64,14 @@ const SliderThumb = <T extends ValidComponent = 'span'>(props: PolymorphicProps<
 
 type RangeLabelProps<T extends ValidComponent = 'label'> = SliderLabelProps<T> & { class?: string }
 
-const SliderLabel = <T extends ValidComponent = 'label'>(props: PolymorphicProps<T, RangeLabelProps<T>>) => {
+export const SliderLabel = <T extends ValidComponent = 'label'>(props: PolymorphicProps<T, RangeLabelProps<T>>) => {
   const [local, others] = splitProps(props as RangeLabelProps, ['class'])
   return <Label class={cn('text-muted', local.class)} {...others} />
 }
 
 type RangeValueLabelProps<T extends ValidComponent = 'div'> = SliderValueLabelProps<T> & { class?: string }
 
-const SliderValueLabel = <T extends ValidComponent = 'div'>(props: PolymorphicProps<T, RangeValueLabelProps<T>>) => {
+export const SliderValueLabel = <T extends ValidComponent = 'div'>(props: PolymorphicProps<T, RangeValueLabelProps<T>>) => {
   const [local, others] = splitProps(props as RangeValueLabelProps, ['class'])
   return <ValueLabel class={cn('text-ink tabular-nums', local.class)} {...others} />
 }
-
-export { Slider, SliderFill, SliderLabel, SliderThumb, SliderTrack, SliderValueLabel }

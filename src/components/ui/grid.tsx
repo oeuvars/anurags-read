@@ -18,7 +18,7 @@ const gridVariants = cva('grid', {
 
 type GridProps = ComponentProps<'div'> & VariantProps<typeof gridVariants> & { as?: ValidComponent }
 
-const Grid = (props: GridProps) => {
+export const Grid = (props: GridProps) => {
   const [local, others] = splitProps(props, ['as', 'cols', 'colsMd', 'colsLg', 'class'])
   return (
     <Dynamic
@@ -38,7 +38,7 @@ const colVariants = cva('', {
 
 type ColProps = ComponentProps<'div'> & VariantProps<typeof colVariants> & { as?: ValidComponent }
 
-const Col = (props: ColProps) => {
+export const Col = (props: ColProps) => {
   const [local, others] = splitProps(props, ['as', 'spanMd', 'spanLg', 'class'])
   return (
     <Dynamic
@@ -48,5 +48,3 @@ const Col = (props: ColProps) => {
     />
   )
 }
-
-export { Col, Grid, gridVariants }

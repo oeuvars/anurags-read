@@ -40,7 +40,7 @@ const typographyVariants = cva('', {
 type TypographyProps = ComponentProps<'p'> &
   VariantProps<typeof typographyVariants> & { as?: ValidComponent; datetime?: string }
 
-const Typography = (props: TypographyProps) => {
+export const Typography = (props: TypographyProps) => {
   const [local, others] = splitProps(props, ['as', 'variant', 'tone', 'numeric', 'class'])
   return (
     <Dynamic
@@ -50,5 +50,3 @@ const Typography = (props: TypographyProps) => {
     />
   )
 }
-
-export { Typography, typographyVariants }

@@ -8,7 +8,7 @@ import type { VariantProps } from 'class-variance-authority'
 import { cn } from '../../lib/utils'
 
 // Swiss index buttons are text: no fill, no border. Focus rings come from the global :focus-visible rule.
-const buttonVariants = cva('inline-flex cursor-pointer items-baseline gap-2 whitespace-nowrap', {
+export const buttonVariants = cva('inline-flex cursor-pointer items-baseline gap-2 whitespace-nowrap', {
   variants: {
     variant: {
       /** Grey until hovered: filters, "See all", "Load more". */
@@ -25,9 +25,7 @@ const buttonVariants = cva('inline-flex cursor-pointer items-baseline gap-2 whit
 type ButtonProps<T extends ValidComponent = 'button'> = ButtonRootProps<T> &
   VariantProps<typeof buttonVariants> & { class?: string; children?: JSX.Element }
 
-const Button = <T extends ValidComponent = 'button'>(props: PolymorphicProps<T, ButtonProps<T>>) => {
+export const Button = <T extends ValidComponent = 'button'>(props: PolymorphicProps<T, ButtonProps<T>>) => {
   const [local, others] = splitProps(props as ButtonProps, ['variant', 'class'])
   return <Root class={cn(buttonVariants({ variant: local.variant }), local.class)} {...others} />
 }
-
-export { Button, buttonVariants }

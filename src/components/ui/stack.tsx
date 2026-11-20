@@ -27,7 +27,7 @@ const stackVariants = cva('flex', {
 
 type StackProps = ComponentProps<'div'> & VariantProps<typeof stackVariants> & { as?: ValidComponent }
 
-const Stack = (props: StackProps) => {
+export const Stack = (props: StackProps) => {
   const [local, others] = splitProps(props, ['as', 'direction', 'gap', 'align', 'justify', 'wrap', 'class'])
   return (
     <Dynamic
@@ -46,5 +46,3 @@ const Stack = (props: StackProps) => {
     />
   )
 }
-
-export { Stack, stackVariants }
