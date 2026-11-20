@@ -117,6 +117,50 @@
     transition-duration: 0ms;
   }
 
+  /*
+   * The viewport's top and bottom edges blur and fade content passing under them. Each layer blurs twice as hard as the
+   * one before and reaches half as far from the edge, so the blur deepens toward the cut; ::after fades to the paper.
+   * Drawn for the top edge; the bottom one is the same box flipped. It sits under sticky bars (z-10) and never takes
+   * clicks.
+   */
+  .edge-fade {
+    position: fixed;
+    inset-inline: 0;
+    z-index: 5;
+    height: 56px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 200ms var(--ease-snap);
+  }
+  .edge-fade[data-on] {
+    opacity: 1;
+  }
+  .edge-fade > span,
+  .edge-fade::after {
+    position: absolute;
+    inset: 0;
+  }
+  .edge-fade > span:nth-child(1) {
+    backdrop-filter: blur(1px);
+    mask-image: linear-gradient(to bottom, var(--paper), transparent 100%);
+  }
+  .edge-fade > span:nth-child(2) {
+    backdrop-filter: blur(2px);
+    mask-image: linear-gradient(to bottom, var(--paper), transparent 70%);
+  }
+  .edge-fade > span:nth-child(3) {
+    backdrop-filter: blur(4px);
+    mask-image: linear-gradient(to bottom, var(--paper), transparent 45%);
+  }
+  .edge-fade > span:nth-child(4) {
+    backdrop-filter: blur(8px);
+    mask-image: linear-gradient(to bottom, var(--paper), transparent 25%);
+  }
+  .edge-fade::after {
+    content: '';
+    background: linear-gradient(to bottom, var(--paper), transparent);
+  }
+
   /* Content that mounts on demand (a summary, a switched view) fades in instead of popping. */
   .enter {
     transition:
