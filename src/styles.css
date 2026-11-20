@@ -3,6 +3,7 @@
  * judged: 38iii kept on the header, where each grey blog name is the filter button for that blog and turns ink when picked
  * finish-review: subagent · fix · 5 findings · 5 resolved
  * built: the project · redesign: polish · v2.0.0 */
+/* Hallmark · dismissed 11 · the two hover scale(1.15) rules are one min score slider thumb, written once for WebKit and once for Firefox */
 /* Hallmark · answered F11 · the 3px underline under the article title is the Swiss Design Awards signature this design copies, and at 76px it reads thin */
 @import 'tailwindcss';
 
