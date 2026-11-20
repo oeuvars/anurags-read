@@ -162,6 +162,36 @@
     background: linear-gradient(to bottom, var(--paper), transparent);
   }
 
+  /*
+   * A page's blocks rise into place as it appears, staggered with an animation-delay class. It is CSS so it runs from
+   * the first paint of a refresh, before the app hydrates, and again whenever a page mounts after a navigation; the
+   * content is visible without it. The score meter fills from the left once.
+   */
+  .rise {
+    animation: rise 320ms var(--ease-snap) both;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  .grow-x {
+    transform-origin: left;
+    animation: grow-x 600ms var(--ease-snap) 120ms both;
+  }
+  @keyframes grow-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rise,
+    .grow-x {
+      animation: none;
+    }
+  }
+
   /* Content that mounts on demand (a summary, a switched view) fades in instead of popping. */
   .enter {
     transition:

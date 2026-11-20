@@ -8,7 +8,6 @@ import { Stack } from '../components/ui/stack'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table'
 import { Typography } from '../components/ui/typography'
 import { BREAKPOINTS } from '../lib/constants'
-import { enterInOrder, growFromStart, isHydrating } from '../lib/motion'
 import { revealInRow, scrollToStart } from '../lib/scroll'
 import { MAX_SCORE } from '../posts/constants'
 import { formatDate, formatScore } from '../posts/format'
@@ -184,13 +183,9 @@ function Article() {
   const navigate = useNavigate()
   const canGoBack = useCanGoBack()
   const [active, setActive] = createSignal<string>()
-  // A first load arrives as server HTML that is already painted; only a navigation inside the app animates in.
-  const animates = !isHydrating()
-  let page: HTMLDivElement | undefined
   let body: HTMLDivElement | undefined
   let index: HTMLDivElement | undefined
   let strip: HTMLDivElement | undefined
-  let meter: HTMLSpanElement | undefined
   // While the page scrolls to a section picked in the index, the spy holds still instead of naming every section passed.
   let jumping = false
 
@@ -254,17 +249,14 @@ function Article() {
   onMount(() => {
     document.addEventListener('keydown', onKey)
     onCleanup(() => document.removeEventListener('keydown', onKey))
-    if (!animates) return
-    enterInOrder(Array.from(page?.querySelectorAll('[data-enter]') ?? []))
-    if (meter) growFromStart(meter)
   })
 
   return (
-    <Stack ref={page} data-verdict={post().verdict} class="mx-auto max-w-340 px-4 pt-5.5 sm:px-6">
+    <Stack data-verdict={post().verdict} class="mx-auto max-w-340 px-4 pt-5.5 sm:px-6">
       {/* The reading list's header, cell for cell: the brand, a two-tone sentence, and a right-aligned column. */}
       <Grid as="header" colsMd={2} colsLg={4} class="items-start gap-x-6 gap-y-5">
         <SiteBrand onClick={onBrand} />
-        <Typography data-enter as="div" variant="headline" tone="muted" class="md:order-last md:col-span-2 lg:order-0">
+        <Typography as="div" variant="headline" tone="muted" class="rise md:order-last md:col-span-2 lg:order-0">
           <Typography {...BLOCK_ATTRS} as="h1" class="inline">
             <a href={post().url} target="_blank" rel="noopener" class="text-ink hover:text-signal">
               {post().title}
@@ -278,7 +270,7 @@ function Article() {
           </Show>
         </Typography>
         {/* The facts, set like the list's filter column; each label is for screen readers, the values speak for themselves. */}
-        <Stack data-enter gap="1.5" class="text-sm md:items-end md:text-right lg:col-start-4">
+        <Stack gap="1.5" class="rise text-sm [animation-delay:40ms] md:items-end md:text-right lg:col-start-4">
           <Stack as="dl" gap="1.5" class="md:items-end">
             <Stack direction="row" align="center" gap="2">
               <Typography as="dt" tone="muted">
@@ -286,8 +278,7 @@ function Article() {
               </Typography>
               <span aria-hidden="true" class="relative h-0.5 w-28 overflow-hidden rounded-[1px] bg-line">
                 <span
-                  ref={meter}
-                  class="absolute inset-y-0 left-0 origin-left rounded-[1px] bg-ink"
+                  class="grow-x absolute inset-y-0 left-0 rounded-[1px] bg-ink"
                   style={{ width: `${(post().score / MAX_SCORE) * 100}%` }}
                 />
               </span>
@@ -331,9 +322,8 @@ function Article() {
           <Stack
             as="nav"
             ref={index}
-            data-enter
             aria-label="On this page"
-            class="sticky top-0 z-10 -mx-4 border-b border-line bg-paper px-4 sm:-mx-6 sm:px-6 lg:top-6 lg:mx-0 lg:self-start lg:border-b-0 lg:bg-transparent lg:px-0"
+            class="rise sticky top-0 z-10 -mx-4 border-b border-line bg-paper px-4 [animation-delay:80ms] sm:-mx-6 sm:px-6 lg:top-6 lg:mx-0 lg:self-start lg:border-b-0 lg:bg-transparent lg:px-0"
           >
             <Stack as="ol" ref={strip} direction="row" gap="6" class="overflow-x-auto [scrollbar-width:none] lg:flex-col lg:gap-0 lg:overflow-visible">
               <For each={sections()}>
@@ -358,7 +348,7 @@ function Article() {
           </Stack>
         </Show>
 
-        <Grid data-enter class="gap-x-6 gap-y-16 pt-10 md:grid-cols-2 lg:col-span-3 lg:pt-0">
+        <Grid class="rise gap-x-6 gap-y-16 pt-10 [animation-delay:120ms] md:grid-cols-2 lg:col-span-3 lg:pt-0">
           <For each={sections()}>
             {(s, i) => (
               <Stack as="section" id={s.id} class="scroll-mt-20 lg:scroll-mt-6" classList={{ 'md:col-span-2': !s.half }}>

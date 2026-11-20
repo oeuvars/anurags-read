@@ -46,14 +46,14 @@ function ReadingListPage() {
       <Grid as="header" colsMd={2} colsLg={4} class="items-start gap-x-6 gap-y-5">
         <SiteBrand />
         <ListHeadline
-          class="md:order-last md:col-span-2 lg:order-0"
+          class="rise md:order-last md:col-span-2 lg:order-0"
           mustReads={mustReads()}
           blogs={search().blogs}
           onMustReads={() => showInList({ min: MUST_READ_MIN, sort: 'score' })}
           onBlogs={(blogs) => update({ blogs })}
         />
         <ListFilters
-          class="lg:col-start-4"
+          class="rise [animation-delay:40ms] lg:col-start-4"
           search={search()}
           matching={rows().length}
           total={posts().length}
@@ -62,7 +62,7 @@ function ReadingListPage() {
         />
       </Grid>
 
-      <Stack as="main" class="pt-14 lg:pt-22.5">
+      <Stack as="main" class="rise pt-14 [animation-delay:80ms] lg:pt-22.5">
         <h2 ref={listHeading} class="sr-only">
           Reading list
         </h2>
