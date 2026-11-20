@@ -1,7 +1,7 @@
-import { Link, createFileRoute, stripSearchParams, useNavigate } from '@tanstack/solid-router'
+import { Link, createFileRoute, stripSearchParams } from '@tanstack/solid-router'
 import type { SearchSchemaInput } from '@tanstack/solid-router'
 import { Collapsible } from '@kobalte/core/collapsible'
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
+import { For, Show, createSignal, onMount, untrack } from 'solid-js'
 import { SiteFooter } from '../components/site-footer'
 import { Button, buttonVariants } from '../components/ui/button'
 import { Grid } from '../components/ui/grid'
@@ -12,10 +12,14 @@ import { TextField, TextFieldInput, TextFieldLabel } from '../components/ui/text
 import { Toggle } from '../components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group'
 import { Typography } from '../components/ui/typography'
+import { scrollToStart } from '../lib/scroll'
 import { LIST_CONFIG, LIST_DEFAULTS, MUST_READ_MIN, SORT_OPTIONS, SOURCES } from '../posts/constants'
 import { formatDate, formatScore, formatYear } from '../posts/format'
 import { getPosts } from '../posts/server'
 import type { ListSearch, PostSummary } from '../posts/types'
+import { useListRows } from '../reading-list/use-list-rows'
+import { useListSearch } from '../reading-list/use-list-search'
+import { usePagedRows } from '../reading-list/use-paged-rows'
 import { loadReadMarks, readMarks, toggleRead } from '../reader/storage'
 
 export const Route = createFileRoute('/')({
@@ -37,72 +41,13 @@ export const Route = createFileRoute('/')({
 
 function ReadingList() {
   const posts = Route.useLoaderData()
-  const search = Route.useSearch()
-  const navigate = useNavigate({ from: Route.fullPath })
+  const { search, update, setQuery } = useListSearch()
+  const { mustReads, rows, groups } = useListRows({ posts, search })
+  const { shown, loadMore, sentinelRef } = usePagedRows({ rows, search })
   let listHeading: HTMLHeadingElement | undefined
-  let sentinel: HTMLDivElement | undefined
-  let searchTimer: ReturnType<typeof setTimeout> | undefined
+  const scrollToList = () => scrollToStart(listHeading)
 
-  const update = (patch: Partial<ListSearch>) =>
-    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true, resetScroll: false })
-
-  const mustReads = createMemo(() => posts().filter((p) => p.score >= MUST_READ_MIN).length)
-
-  const rows = createMemo(() => {
-    const { blogs, min, sort, q, hideRead } = search()
-    const needle = q.trim().toLowerCase()
-    const read = readMarks()
-    return posts()
-      .filter(
-        (p) =>
-          (!blogs.length || blogs.includes(p.company)) &&
-          p.score >= min &&
-          !(hideRead && read[p.id]) &&
-          (!needle ||
-            [p.title, p.why, p.company, ...p.topics, ...p.summary].join(' ').toLowerCase().includes(needle)),
-      )
-      .toSorted((a, b) =>
-        sort === 'date'
-          ? b.published.localeCompare(a.published) || b.score - a.score
-          : b.score - a.score || b.published.localeCompare(a.published),
-      )
-  })
-
-  // Rows arrive best first, so blogs come out ordered by their best matching post.
-  const groups = createMemo(() =>
-    rows().reduce((acc, post) => {
-      const group = acc.get(post.company)
-      if (group) group.push(post)
-      else acc.set(post.company, [post])
-      return acc
-    }, new Map<string, PostSummary[]>()),
-  )
-
-  // Filter changes start the list over at one page; marking a post as read keeps the current length.
-  const [limit, setLimit] = createSignal(LIST_CONFIG.pageSize)
-  const filterKey = createMemo(() => JSON.stringify(search()))
-  createEffect(on(filterKey, () => setLimit(LIST_CONFIG.pageSize), { defer: true }))
-  const shown = createMemo(() => rows().slice(0, limit()))
-  const loadMore = () => setLimit((n) => Math.min(rows().length, n + LIST_CONFIG.pageSize))
-
-  const scrollToList = () =>
-    listHeading?.scrollIntoView({
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      block: 'start',
-    })
-
-  onMount(() => {
-    loadReadMarks()
-    const observer = new IntersectionObserver(
-      (entries) => entries.some((e) => e.isIntersecting) && loadMore(),
-      { rootMargin: `0px 0px ${LIST_CONFIG.loadAheadPx}px 0px` },
-    )
-    if (sentinel) observer.observe(sentinel)
-    onCleanup(() => {
-      observer.disconnect()
-      clearTimeout(searchTimer)
-    })
-  })
+  onMount(loadReadMarks)
 
   return (
     <Stack class="mx-auto max-w-340 px-4 pt-5.5 sm:px-6">
@@ -146,10 +91,7 @@ function ReadingList() {
           <TextField
             class="w-full md:max-w-60"
             defaultValue={untrack(() => search().q)}
-            onChange={(q) => {
-              clearTimeout(searchTimer)
-              searchTimer = setTimeout(() => update({ q }), LIST_CONFIG.searchDebounceMs)
-            }}
+            onChange={setQuery}
           >
             <TextFieldLabel class="sr-only">Search posts</TextFieldLabel>
             <TextFieldInput type="search" placeholder="Search" class="md:text-right" />
@@ -246,7 +188,7 @@ function ReadingList() {
         </Show>
 
         <Stack
-          ref={sentinel}
+          ref={sentinelRef}
           direction="row"
           justify="between"
           hidden={search().sort === 'blog' || shown().length >= rows().length}

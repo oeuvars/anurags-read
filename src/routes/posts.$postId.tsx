@@ -7,6 +7,7 @@ import { Grid } from '../components/ui/grid'
 import { Stack } from '../components/ui/stack'
 import { Table, TableBody, TableCell, TableHead, TableRow } from '../components/ui/table'
 import { Typography } from '../components/ui/typography'
+import { scrollToStart } from '../lib/scroll'
 import { formatDate, formatScore } from '../posts/format'
 import { getPost } from '../posts/server'
 import type { Post } from '../posts/types'
@@ -71,11 +72,7 @@ const Marks = (props: { items: string[] }) => (
   </ul>
 )
 
-const jumpTo = (id: string) =>
-  document.getElementById(id)?.scrollIntoView({
-    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-    block: 'start',
-  })
+const jumpTo = (id: string) => scrollToStart(document.getElementById(id))
 
 /** A breakdown section, or nothing when it has no content to show. */
 const section = ({ id, title, show, body, subs = [] }: Omit<ArticleSection, 'subs'> & { show: number; subs?: Heading[] }) =>
