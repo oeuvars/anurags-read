@@ -1,0 +1,14 @@
+{
+ "name": "Anurag's Read",
+ "direction": "Ink owl",
+ "palette": {
+  "ink": "#161413",
+  "paper": "#fdfbfb",
+  "accent": "#e31e0d",
+  "neutral": "#8a8482",
+  "tint": "#efeceb"
+ },
+ "fonts": [
+  "Inter Tight"
+ ]
+}
