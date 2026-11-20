@@ -23,6 +23,7 @@
     "tailwindcss": "^4.1.18"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.12.0",
     "@cloudflare/vite-plugin": "2.0.0-rc.2",
     "@tanstack/devtools-vite": "0.8.7",
     "@types/bun": "1.3.3",
