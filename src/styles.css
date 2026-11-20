@@ -1,12 +1,19 @@
+/* Hallmark · checked: 2026-11-21 · genre: editorial (inferred: a reading list of engineering posts)
+ * floor: 0 FAIL · fixed: 12 (22, 34, 50, 63, 69, 26a, 26b, 38iii, 47c, F1, F16, F23) · structural: 3 printed (58, 59, 78)
+ * judged: 38iii kept on the header, where each grey blog name is the filter button for that blog and turns ink when picked
+ * finish-review: subagent · fix · 5 findings · 5 resolved
+ * built: the project · redesign: polish · v2.0.0 */
+/* Hallmark · answered F11 · the 3px underline under the article title is the Swiss Design Awards signature this design copies, and at 76px it reads thin */
 @import 'tailwindcss';
 
 /* Swiss index: one typeface, one red, ruled lists. Text colours clear 4.5:1 on their paper. */
 :root {
-  --paper: #fff;
-  --ink: #0d0d0d;
-  --muted: #737373;
-  --line: #e3e3e3;
-  --signal: #e8200f;
+  /* Neutrals lean a hair toward the red (hue 29), so greys and the signal read as one palette. */
+  --paper: oklch(99.4% 0.005 29);
+  --ink: oklch(17% 0.006 29);
+  --muted: oklch(55% 0.008 29);
+  --line: oklch(91.5% 0.006 29);
+  --signal: #e31e0d;
   /* Strong ease-out: movement starts at once and settles softly. */
   --ease-snap: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
@@ -14,10 +21,10 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #111;
-    --ink: #f0f0f0;
-    --muted: #8a8a8a;
-    --line: #2a2a2a;
+    --paper: oklch(18.5% 0.005 29);
+    --ink: oklch(95.5% 0.005 29);
+    --muted: oklch(66% 0.008 29);
+    --line: oklch(30% 0.006 29);
     --signal: #ff4d3d;
     color-scheme: dark;
   }
@@ -34,11 +41,18 @@
 
 @layer base {
   html {
+    scrollbar-color: var(--muted) var(--paper);
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
     @apply bg-paper font-sans text-[15px] leading-[1.35] text-ink antialiased;
+    caret-color: var(--signal);
+  }
+
+  h1 {
+    overflow-wrap: break-word;
+    min-width: 0;
   }
 
   h1,
@@ -69,6 +83,14 @@
     button:active {
       transform: none;
     }
+  }
+
+  button:disabled,
+  input:disabled {
+    @apply cursor-not-allowed opacity-40;
+  }
+  button:disabled:active {
+    transform: none;
   }
 
   ::selection {
@@ -151,6 +173,9 @@
 
   /* The article sheet sits on ruled paper, like the Swiss Design Awards open-call panel. */
   .ruled {
-    background-image: repeating-linear-gradient(transparent 0 19px, var(--line) 19px 20px);
+    background-image: repeating-linear-gradient(
+      transparent 0 19px,
+      color-mix(in srgb, var(--line) 50%, transparent) 19px 20px
+    );
   }
 }

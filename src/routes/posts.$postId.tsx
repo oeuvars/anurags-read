@@ -11,13 +11,13 @@ import { loadPosition, savePosition } from '../reader/storage'
 export const Route = createFileRoute('/posts/$postId')({
   loader: ({ params }) => getPost({ data: params.postId }),
   head: ({ loaderData }) => ({
-    meta: [{ title: loaderData ? `${loaderData.title} | Anurag's Read` : "Anurag's Read" }],
+    meta: [{ title: loaderData ? `${loaderData.title} | Anurag’s Read` : 'Anurag’s Read' }],
   }),
   notFoundComponent: () => (
     <main class="mx-auto max-w-[980px] px-4 pt-16 sm:px-6">
       <h1 class="text-[40px] leading-none font-medium tracking-[-0.035em]">Post not found</h1>
       <Link to="/" class="mt-6 inline-block text-sm hover:text-signal">
-        ← Reading list
+        Reading list
       </Link>
     </main>
   ),
@@ -71,7 +71,7 @@ const sectionsFor = (post: Post): ArticleSection[] => {
             {(m, i) => (
               <article id={m.id} class="scroll-mt-20">
                 <h3 {...BLOCK}>
-                  <span class="text-signal">{String(i() + 1).padStart(2, '0')}</span> {m.name}
+                  {String(i() + 1).padStart(2, '0')} {m.name}
                 </h3>
                 <Prose sentences={m.detail} per={4} />
               </article>
@@ -232,23 +232,27 @@ function Article() {
           class="sticky top-0 z-10 -mx-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-4 border-b border-line bg-paper px-4 py-3 text-sm sm:-mx-10 sm:px-10"
         >
           <button type="button" class="cursor-pointer hover:text-signal" onClick={goBack}>
-            ← Reading list
+            Reading list
           </button>
           <span class="truncate text-center text-muted">
             {post().company} / {post().title}
           </span>
           <a href={post().url} target="_blank" rel="noopener" class="hover:text-signal">
-            Read the original ↗
+            Read the original
           </a>
         </nav>
 
         <div ref={body}>
           <header class="pt-8 pb-10 sm:pt-12">
-            <h1
-              {...BLOCK}
-              class="text-[40px] leading-[1.02] font-medium tracking-[-0.035em] underline decoration-[3px] underline-offset-[10px] sm:text-[clamp(44px,6vw,76px)]"
-            >
-              {post().title}
+            <h1 {...BLOCK} class="text-[40px] leading-[1.02] font-medium tracking-[-0.035em] sm:text-[clamp(44px,6vw,76px)]">
+              <a
+                href={post().url}
+                target="_blank"
+                rel="noopener"
+                class="underline decoration-[3px] underline-offset-[10px] hover:decoration-signal"
+              >
+                {post().title}
+              </a>
             </h1>
             <p class="mt-6 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted tabular-nums">
               <span class="font-semibold" classList={{ 'text-signal': post().verdict === 'Must read', 'text-ink': post().verdict !== 'Must read' }}>
@@ -269,8 +273,8 @@ function Article() {
               </p>
             </Show>
             <Show when={post().topics.length}>
-              <ul class="mt-4 flex flex-wrap gap-x-3 text-[13px] text-muted">
-                <For each={post().topics}>{(topic) => <li>{topic}</li>}</For>
+              <ul class="mt-4 flex flex-wrap gap-x-1.5 text-[13px] text-muted">
+                <For each={post().topics}>{(topic) => <li class="not-last:after:content-[',']">{topic}</li>}</For>
               </ul>
             </Show>
           </header>
@@ -291,9 +295,6 @@ function Article() {
                       }}
                     >
                       {h.title}
-                      <Show when={active() === h.id}>
-                        <span aria-hidden="true" class="ml-1.5 inline-block size-1.5 rounded-full bg-signal align-middle" />
-                      </Show>
                     </a>
                   )}
                 </For>

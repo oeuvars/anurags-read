@@ -14,7 +14,7 @@ const SORTS: ReadonlyArray<{ sort: Sort; label: string }> = [
   { sort: 'date', label: 'Newest' },
 ]
 
-const TOGGLE = 'cursor-pointer text-muted hover:text-ink aria-pressed:text-ink'
+const TOGGLE = 'cursor-pointer whitespace-nowrap text-muted hover:text-ink aria-pressed:text-ink'
 
 export const Route = createFileRoute('/')({
   // The SearchSchemaInput input type makes every param optional on links to "/"; values are still unchecked URL input.
@@ -112,7 +112,7 @@ function ReadingList() {
       <header class="grid grid-cols-1 items-start gap-x-6 gap-y-5 md:grid-cols-2 lg:grid-cols-4">
         <Link to="/" class="flex items-center gap-2.5 text-[28px] leading-none font-semibold tracking-[-0.02em]">
           <span aria-hidden="true" class="size-[22px] shrink-0 rounded-full bg-signal" />
-          Anurag's Read
+          Anurag’s Read
         </Link>
 
         <div class="text-[24px] leading-[1.15] font-semibold tracking-[-0.02em] text-muted sm:text-[28px] sm:leading-[1.12] md:order-last md:col-span-2 lg:order-none">
@@ -150,7 +150,7 @@ function ReadingList() {
             type="search"
             placeholder="Search"
             aria-label="Search posts"
-            class="w-full border-b border-line bg-transparent py-1 placeholder:text-muted focus:border-ink focus-visible:outline-none md:max-w-[240px] md:text-right"
+            class="w-full border-b border-line bg-transparent py-1 placeholder:text-muted focus:border-ink md:max-w-[240px] md:text-right"
             value={untrack(() => search().q)}
             onInput={(e) => {
               const q = e.currentTarget.value
@@ -200,7 +200,7 @@ function ReadingList() {
           </Show>
           <Show when={posts().length}>
             <p class="text-muted tabular-nums">
-              {rows().length} of {posts().length}
+              {rows().length} of {posts().length} posts
             </p>
           </Show>
         </section>
@@ -244,7 +244,7 @@ function ReadingList() {
                         class="cursor-pointer pt-1.5 text-[13px] text-muted hover:text-ink"
                         onClick={() => update({ blogs: [company], sort: 'score' }).then(scrollToList)}
                       >
-                        All {group.length} from {company} →
+                        See all {group.length}
                       </button>
                     </Show>
                   </section>
@@ -308,7 +308,7 @@ function PostRow(props: { post: PostSummary }) {
     >
       <p class="font-semibold tabular-nums">
         <span classList={{ 'text-signal': props.post.verdict === 'Must read' }}>{formatScore(props.post.score)}</span>
-        <span class="block text-[13px] font-normal text-muted">{props.post.verdict}</span>
+        <span class="sr-only">{props.post.verdict}</span>
       </p>
       <div class="lg:col-span-2">
         <h3 class="text-[19px] leading-[1.2] font-semibold tracking-[-0.01em]">
@@ -325,8 +325,8 @@ function PostRow(props: { post: PostSummary }) {
           <p class="mt-1.5 max-w-[62ch] text-muted">{props.post.why}</p>
         </Show>
         <Show when={props.post.topics.length}>
-          <ul class="mt-2 flex flex-wrap gap-x-3 text-[13px] text-muted">
-            <For each={props.post.topics}>{(topic) => <li>{topic}</li>}</For>
+          <ul class="mt-2 flex flex-wrap gap-x-1.5 text-[13px] text-muted">
+            <For each={props.post.topics}>{(topic) => <li class="not-last:after:content-[',']">{topic}</li>}</For>
           </ul>
         </Show>
         <div class="mt-2.5 flex gap-4 text-[13px]">
@@ -357,7 +357,10 @@ function PostRow(props: { post: PostSummary }) {
         <Show when={props.post.minutes}>
           <br />
           {props.post.minutes} min
-          <Show when={props.post.level}> · {props.post.level}</Show>
+        </Show>
+        <Show when={props.post.level}>
+          <br />
+          {props.post.level}
         </Show>
       </p>
     </li>

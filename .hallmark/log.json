@@ -1,0 +1,18 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "polish",
+  "scope": "site",
+  "theme": "none (project system: Swiss index)",
+  "prompt": "refine the Swiss index reading list and article",
+  "waived": [],
+  "sections": [
+   "reading list header",
+   "by-blog index",
+   "flat list",
+   "article sheet",
+   "footer"
+  ],
+  "date": "2026-11-20"
+ }
+]
