@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 Cobalt Press</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #f7f5ef; --ink: #2234c9; --ink-soft: #5b68d6; --wash: #e6e8f8; --line: #b9bfe9; --text: #1d2160;
+  --display: 'Instrument Serif', Georgia, serif; --body: 'Newsreader', Georgia, serif; --ui: 'Instrument Sans', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --paper: #0f1336; --ink: #b9c2ff; --ink-soft: #8f9af0; --wash: #1a2052; --line: #2e3780; --text: #e3e6ff; } }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--paper); color: var(--text); font: 18px/1.55 var(--body); }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+nav.top { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; font: 500 13px var(--ui); color: var(--ink); border-bottom: 1px solid var(--ink); }
+nav.top b { font: 400 26px var(--display); }
+nav.top .links { display: flex; gap: 22px; }
+
+/* engraved band: a single-ink pattern standing in for the toile illustrations in the references */
+.band { height: 220px; margin: 0 -24px; color: var(--ink);
+  background:
+    radial-gradient(circle at 20% 60%, transparent 38px, currentColor 39px 40px, transparent 41px 54px, currentColor 55px 56px, transparent 57px),
+    radial-gradient(circle at 78% 40%, transparent 60px, currentColor 61px 62px, transparent 63px 80px, currentColor 81px 82px, transparent 83px),
+    repeating-linear-gradient(-32deg, transparent 0 7px, color-mix(in srgb, currentColor 55%, transparent) 7px 8px),
+    var(--wash);
+  border-bottom: 1px solid var(--ink); position: relative; }
+.band h1 { position: absolute; left: 24px; bottom: -34px; font: 400 clamp(56px, 9vw, 116px)/0.9 var(--display); color: var(--ink); background: var(--paper); padding: 6px 18px 0 0; letter-spacing: -.01em; }
+.band h1 i { font-style: italic; }
+
+.controls { display: grid; grid-template-columns: 1fr auto; gap: 18px; padding: 62px 0 18px; align-items: end; border-bottom: 1px solid var(--line); }
+.controls input { font: italic 22px var(--body); color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--ink); padding: 6px 0; width: 100%; }
+.controls input::placeholder { color: var(--ink-soft); }
+.controls .seg { display: flex; font: 500 13px var(--ui); border: 1px solid var(--ink); border-radius: 999px; overflow: hidden; }
+.controls .seg button { all: unset; cursor: pointer; padding: 7px 14px; color: var(--ink); }
+.controls .seg button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.blogs { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 14px 0; font: 500 14px var(--ui); color: var(--ink-soft); border-bottom: 1px solid var(--line); }
+.blogs span { cursor: pointer; }
+.blogs span[aria-pressed=true] { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.blogs small { font-size: 11px; opacity: .7; }
+
+.layout { display: grid; grid-template-columns: 1fr 300px; gap: 48px; padding-top: 10px; }
+.press h2 { font: 400 34px var(--display); color: var(--ink); padding: 26px 0 8px; }
+.press h2 i { font-style: italic; }
+.entry { display: grid; grid-template-columns: 56px 1fr 22px; gap: 16px; padding: 18px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.entry .s { font: 400 30px/1 var(--display); color: var(--ink); }
+.entry .s small { display: block; font: 500 10px var(--ui); text-transform: uppercase; letter-spacing: .06em; margin-top: 6px; color: var(--ink-soft); }
+.entry h3 { font: 500 22px/1.25 var(--body); color: var(--text); }
+.entry h3:hover { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.entry .meta { font: 500 12px var(--ui); color: var(--ink-soft); margin-top: 6px; }
+.entry p { font-size: 17px; margin-top: 6px; color: color-mix(in srgb, var(--text) 80%, transparent); }
+.entry .arr { color: var(--ink); font: 400 22px var(--ui); }
+.entry[data-verdict="Must read"] .s { font-style: italic; }
+.rail { padding-top: 34px; }
+.card { border: 1px solid var(--ink); padding: 20px; margin-bottom: 20px; }
+.card h4 { font: 400 24px var(--display); color: var(--ink); margin-bottom: 10px; }
+.card dl { display: grid; grid-template-columns: 1fr auto; font: 14px/2 var(--ui); }
+.card dd { color: var(--ink); font-weight: 600; }
+.card input { width: 100%; accent-color: var(--ink); }
+
+/* article */
+.read { margin: 90px auto 100px; max-width: 1120px; }
+.read .crumbs { display: flex; justify-content: space-between; font: 500 13px var(--ui); color: var(--ink); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); padding: 10px 0; }
+.read header { text-align: center; padding: 50px 0 34px; }
+.read .score { display: inline-flex; align-items: center; gap: 10px; font: 500 12px var(--ui); color: var(--ink); text-transform: uppercase; letter-spacing: .08em; border: 1px solid var(--ink); border-radius: 999px; padding: 6px 14px; }
+.read .score b { font: italic 400 22px var(--display); letter-spacing: 0; text-transform: none; }
+.read h1 { font: 400 clamp(44px, 6vw, 76px)/1 var(--display); color: var(--ink); max-width: 16ch; margin: 22px auto 16px; }
+.read .why { font: italic 22px/1.45 var(--body); max-width: 40ch; margin: 0 auto; }
+.read .cols { display: grid; grid-template-columns: 220px minmax(0, 640px) 1fr; gap: 40px; }
+.read nav.toc { position: sticky; top: 20px; align-self: start; font: 500 14px var(--ui); }
+.read nav.toc a { display: block; color: var(--ink-soft); text-decoration: none; padding: 6px 0 6px 12px; border-left: 1px solid var(--line); }
+.read nav.toc a[aria-current] { color: var(--ink); border-left: 2px solid var(--ink); }
+.read section h2 { font: 400 32px var(--display); color: var(--ink); margin: 36px 0 10px; }
+.read section h3 { font: italic 400 24px var(--display); color: var(--ink); margin: 22px 0 6px; }
+.read section p { margin-bottom: 14px; }
+.read .notes { align-self: start; position: sticky; top: 20px; font: 15px/1.5 var(--body); }
+.read .notes h5 { font: 600 11px var(--ui); text-transform: uppercase; letter-spacing: .08em; color: var(--ink); margin-bottom: 8px; }
+.read .notes dt { font: italic 400 19px var(--display); color: var(--ink); margin-top: 12px; }
+@media (max-width: 860px) {
+  .layout, .read .cols { grid-template-columns: 1fr; }
+  .read nav.toc, .read .notes { position: static; }
+  .controls { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="top"><b>Anurag's Read</b><div class="links"><span>Reading list</span><span>Must-reads</span><span>Newest</span></div></nav>
+  <div class="band"><h1>Latest <i>press</i></h1></div>
+  <div class="controls">
+    <input type="search" placeholder="Search titles, topics and summaries" aria-label="Search posts">
+    <div class="seg"><button aria-pressed="true">Top scored</button><button aria-pressed="false">Newest</button></div>
+  </div>
+  <div class="blogs" id="blogs"></div>
+  <div class="layout">
+    <div class="press"><h2>Worth your <i>time</i></h2><div id="list"></div></div>
+    <aside class="rail">
+      <div class="card"><h4>Minimum score</h4><input type="range" min="0" max="10" step=".5" value="7"><dl><dt>Showing 7.0 and up</dt><dd id="n"></dd></dl></div>
+      <div class="card"><h4>The archive</h4><dl id="bands"></dl></div>
+    </aside>
+  </div>
+  <article class="read" id="read"></article>
+</div>
+<script src="data.js"></script>
+<script>
+const { posts, counts, total, verdicts, article } = window.READ
+const fmt = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+document.getElementById('blogs').innerHTML = `<span aria-pressed="true">All <small>${total}</small></span>` +
+  Object.entries(counts).map(([c, n]) => `<span aria-pressed="false">${c} <small>${n}</small></span>`).join('')
+document.getElementById('n').textContent = posts.length + ' shown'
+document.getElementById('bands').innerHTML = ['Must read', 'Worth reading', 'Skim', 'Skip'].map((v) => `<dt>${v}</dt><dd>${verdicts[v] ?? 0}</dd>`).join('')
+document.getElementById('list').innerHTML = posts.map((p) => `
+  <div class="entry" data-verdict="${p.verdict}">
+    <div class="s">${p.score.toFixed(1)}<small>${p.verdict}</small></div>
+    <div><h3>${p.title}</h3><div class="meta">${p.company} · ${fmt(p.published)} · ${p.minutes} min · ${p.level}</div><p>${p.why}</p></div>
+    <span class="arr">↗</span>
+  </div>`).join('')
+const d = article.deep
+document.getElementById('read').innerHTML = `
+  <div class="crumbs"><span>← Reading list</span><span>${article.company}, ${fmt(article.published)}</span><span>Read the original ↗</span></div>
+  <header>
+    <span class="score"><b>${article.score.toFixed(1)}</b>${article.verdict}</span>
+    <h1>${article.title}</h1>
+    <p class="why">${article.why}</p>
+  </header>
+  <div class="cols">
+    <nav class="toc">${['Context', 'Architecture', 'How it works', 'Design decisions', 'Key numbers', 'Lessons you can use', 'Glossary'].map((t, i) => `<a href="#" ${i === 1 ? 'aria-current="location"' : ''}>${t}</a>`).join('')}</nav>
+    <div>
+      <section><h2>Context</h2><p>${d.context.slice(0, 3).join(' ')}</p><p>${d.context.slice(3).join(' ')}</p></section>
+      <section><h2>Architecture</h2><p>${d.architecture.join(' ')}</p></section>
+      <section><h2>How it works</h2>${d.mechanisms.slice(0, 2).map((m) => `<h3>${m.name}</h3><p>${m.detail.join(' ')}</p>`).join('')}</section>
+    </div>
+    <aside class="notes"><h5>Glossary</h5><dl>${d.glossary.map((g) => `<dt>${g.term}</dt><dd>${g.meaning}</dd>`).join('')}</dl></aside>
+  </div>`
+</script>
+</body>
+</html>
