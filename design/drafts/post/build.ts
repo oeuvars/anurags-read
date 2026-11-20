@@ -253,7 +253,7 @@ const bpBody = (s: Section) => {
     ).join('')}</tbody></table>`
   if (s.kind === 'glossary')
     return `<table class="register"><tbody>${s.glossary!.map((g) => `<tr data-block><th scope="row">${esc(g.term)}</th><td>${esc(g.meaning)}</td></tr>`).join('')}</tbody></table>`
-  return `<ol class="rows">${s.list!.map((x) => `<li data-block>${s.id === 's-num' ? nums(x) : esc(x)}</li>`).join('')}</ol>`
+  return `<ol class="rows${s.id === 's-num' ? ' rows--figures' : ''}">${s.list!.map((x) => `<li data-block>${s.id === 's-num' ? nums(x) : esc(x)}</li>`).join('')}</ol>`
 }
 // Pairs that read as elevations: two registers side by side, parted by one heavy line.
 const PAIRS = [['s-context', 's-arch'], ['s-fail', 's-les']]
@@ -300,7 +300,11 @@ const titleBlock = page({
       </div>
       <figcaption class="dim-bands">${BANDS.map((b) => `<span${b.verdict === post.verdict ? ' data-on' : ''} style="--w: ${b.to - b.from}">${b.verdict}</span>`).join('')}</figcaption>
     </figure>
-    <div class="tb-why"><p class="lead" data-block>${esc(post.why)}</p></div>
+    <div class="tb-why"><p class="lead" data-block>${(() => {
+      // Two tones, as the reading list's header sets them: the first sentence in ink, the rest in grey.
+      const [first, ...rest] = post.why.split(/(?<=\.)\s+/)
+      return `${esc(first)}${rest.length ? ` <span class="muted">${esc(rest.join(' '))}</span>` : ''}`
+    })()}</p></div>
   </header>
   <nav class="index" aria-label="On this page" data-toc>
     <ol data-strip>${sections.map((s, i) => `<li><a href="#${s.id}"><span class="num">${two(i)}</span>${s.title}</a></li>`).join('')}</ol>

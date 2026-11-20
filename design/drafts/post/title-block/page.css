@@ -37,14 +37,16 @@
 .dim-bands span { flex: none; width: calc(var(--w) * 10%); padding: var(--space-2xs) var(--space-xs); border-left: 1px solid var(--line); font-size: var(--text-caption); color: var(--muted); }
 .dim-bands span:first-child { padding-left: 0; border-left: 0; }
 .dim-bands span[data-on] { color: var(--ink); font-weight: 600; }
+.dim-bands span:last-child { color: var(--signal); }
 .tb-why { grid-column: 1 / -1; padding: var(--space-lg); }
-.tb-why .lead { max-width: 40ch; }
+.tb-why .lead { max-width: 52ch; }
 
 .index { position: sticky; top: 0; z-index: var(--z-sticky); margin-top: var(--space-xl); background: var(--paper); border-bottom: 1px solid var(--line); }
 .index ol { display: flex; gap: var(--space-lg); overflow-x: auto; scrollbar-width: none; }
-.index a { display: flex; gap: var(--space-xs); padding-block: var(--space-sm); font-size: var(--text-sm); color: var(--muted); white-space: nowrap; box-shadow: inset 0 -2px 0 var(--paper); }
-.index a:hover { color: var(--ink); }
-.index a[aria-current] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+.index a { display: flex; gap: var(--space-xs); padding-block: var(--space-sm); font-size: var(--text-sm); color: var(--ink); white-space: nowrap; box-shadow: inset 0 -2px 0 var(--paper); }
+.index a:hover { color: var(--signal); }
+.index a[aria-current] { box-shadow: inset 0 -2px 0 var(--ink); }
+.index .num { color: var(--muted); }
 
 .registers { display: grid; gap: var(--space-2xl); padding-top: var(--space-2xl); }
 .reg { scroll-margin-top: var(--space-3xl); }
@@ -64,8 +66,12 @@
 .register tbody th, .register td { padding: var(--space-sm) var(--space-lg) var(--space-sm) 0; border-top: 1px solid var(--line); vertical-align: top; text-align: left; }
 .register tbody th { width: 32%; font-weight: 600; }
 .register .col-n { width: 3rem; color: var(--muted); }
+.register thead + tbody td:nth-child(3) { color: var(--muted); }
 .rows { border-bottom: 1px solid var(--line); }
 .rows li { padding-block: var(--space-sm); border-top: 1px solid var(--line); font-size: var(--text-prose); line-height: 1.45; }
+/* Key numbers in two tones: the figures in ink, the sentence around them in grey. */
+.rows--figures li { color: var(--muted); }
+.rows--figures .num { font-weight: 600; color: var(--ink); }
 
 @media (max-width: 60rem) {
   .tb-title, .tb-score { grid-column: 1 / -1; }
