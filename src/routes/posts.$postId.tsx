@@ -161,7 +161,10 @@ function Article() {
 
         const save = () => {
           const line = readingLine() + 8
-          savePosition(id, { block: Math.max(0, blocks().findIndex((b) => b.getBoundingClientRect().bottom > line)), t: Date.now() })
+          savePosition({
+            id,
+            position: { block: Math.max(0, blocks().findIndex((b) => b.getBoundingClientRect().bottom > line)), t: Date.now() },
+          })
         }
 
         const spy = () => {
