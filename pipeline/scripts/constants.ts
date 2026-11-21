@@ -64,7 +64,7 @@ export const SPEECH_CONFIG = {
     speed: 1,
     // Fish S2 reads a square-bracket tag at the start of a line as a direction for that line, so every paragraph
     // opens with this one to get an interview delivery instead of a read one.
-    styleTag: '[relaxed and conversational, speaking his mind off the cuff in an interview]',
+    styleTag: '[relaxed and conversational, narrating the story like a film voiceover, speaking his mind off the cuff]',
     mp3Bitrate: 64,
     // Fish joins its chunks with stretches of pure digital silence that sound like the audio cut out. Spans at least
     // this quiet and this long are shortened to keepSeconds, because a seam often holds the whole pause between
@@ -73,6 +73,18 @@ export const SPEECH_CONFIG = {
     // Pink noise this loud (peak amplitude, 0 to 1) under the whole track, so kept seams sound like a quiet room
     // instead of dead air. 0.003 is about -64 dB RMS, just under the voice's own pauses.
     roomTone: 0.003,
+    // A backing track under the narration, looped, ducked while he speaks. "Un giorno ti ricorderai" by Forgotten
+    // Hero Records, Pixabay Content License (https://pixabay.com/music/folk-un-giorno-ti-ricorderai-387210/).
+    // The file stays out of git, which the license asks for; download it again from that page into this path.
+    music: {
+      path: 'pipeline/music/un-giorno-ti-ricorderai.mp3',
+      volumeDb: -10,
+      // How far the track dips while he speaks: sidechain compression keyed by the voice.
+      duck: { threshold: 0.02, ratio: 4, attackMs: 60, releaseMs: 900 },
+      introSeconds: 3,
+      outroSeconds: 4,
+      fadeSeconds: 3,
+    },
   },
 } as const
 

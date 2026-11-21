@@ -41,7 +41,7 @@ const failures: string[] = []
 let done = 0
 
 const speak = async ({ id, script, file }: (typeof queue)[number]) => {
-  const { model, voiceId, chunkLength, latency, temperature, topP, speed, styleTag, mp3Bitrate, seam, roomTone } =
+  const { model, voiceId, chunkLength, latency, temperature, topP, speed, styleTag, mp3Bitrate, seam, roomTone, music } =
     SPEECH_CONFIG.render
   const text = script
     .split('\n\n')
@@ -75,7 +75,22 @@ const speak = async ({ id, script, file }: (typeof queue)[number]) => {
   )
   const voice = cuts.length > 0 ? `aselect='not(${cuts.join('+')})',asetpts=N/SR/TB` : 'anull'
   const filter = `[0:a]aformat=sample_rates=44100:channel_layouts=mono,${voice}[voice];anoisesrc=color=pink:amplitude=${roomTone}:sample_rate=44100,aformat=channel_layouts=mono[room];[voice][room]amix=inputs=2:duration=first:normalize=0`
-  await $`ffmpeg -hide_banner -loglevel error -y -i ${wav} -filter_complex ${filter} -c:a libmp3lame -b:a ${mp3Bitrate}k ${join(SPEECH_CONFIG.outDir, file)}`
+  const voiced = join(SPEECH_CONFIG.outDir, `${id}.voice.wav`)
+  await $`ffmpeg -hide_banner -loglevel error -y -i ${wav} -filter_complex ${filter} ${voiced}`
+
+  // The backing track loops under the voice, which starts after an intro and leaves an outro, and dips while he
+  // speaks. Its fade-out needs the finished length, so the voice is measured first.
+  const probe = await $`ffprobe -v error -show_entries format=duration -of csv=p=0 ${voiced}`.quiet()
+  const length = Number(probe.stdout.toString()) + music.introSeconds + music.outroSeconds
+  const { duck } = music
+  const mix = [
+    `[0:a]adelay=${music.introSeconds * 1000},apad=pad_dur=${music.outroSeconds},asplit=2[voice][key]`,
+    `[1:a]aformat=sample_rates=44100:channel_layouts=mono,volume=${music.volumeDb}dB,afade=t=in:d=${music.fadeSeconds},afade=t=out:st=${length - music.fadeSeconds}:d=${music.fadeSeconds}[bed]`,
+    `[bed][key]sidechaincompress=threshold=${duck.threshold}:ratio=${duck.ratio}:attack=${duck.attackMs}:release=${duck.releaseMs}[ducked]`,
+    '[voice][ducked]amix=inputs=2:duration=first:normalize=0',
+  ].join(';')
+  await $`ffmpeg -hide_banner -loglevel error -y -i ${voiced} -stream_loop -1 -i ${music.path} -filter_complex ${mix} -c:a libmp3lame -b:a ${mp3Bitrate}k ${join(SPEECH_CONFIG.outDir, file)}`
+  rmSync(voiced)
   rmSync(wav)
 
   // Remove renders of this post's older page text or settings.
