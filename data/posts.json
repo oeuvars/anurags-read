@@ -20909,6 +20909,103 @@
   "why": "Shows how to take backups without touching the primary, and how sharding cuts backup time with real arithmetic. The same restore-then-catch-up pattern also drives resizes and node replacement."
  },
  {
+  "id": "planetscale-e96de2326f15c409",
+  "company": "PlanetScale",
+  "deep": {
+   "architecture": [
+    "Query Insights gives call counts, total time, and rows read for each query.",
+    "The agent picks a problem query and searches the Rails code for its caller.",
+    "It proposes a code or schema change as a pull request, and engineers compare metrics after deploy."
+   ],
+   "context": [
+    "PlanetScale tested its Insights Agent on its own Rails API before launch.",
+    "The agent reads Query Insights data, finds the code behind slow queries, and opens a pull request."
+   ],
+   "decisions": [
+    {
+     "choice": "Check Flipper first, then the per-record override",
+     "rejected": "Check the override first",
+     "why": "The override can only turn a flag off, so behavior stays the same."
+    },
+    {
+     "choice": "Load the account's few dozen prices and filter in Ruby",
+     "rejected": "Add an index with metric first",
+     "why": "That index alone raised average latency from 27.3 ms to 47.6 ms."
+    }
+   ],
+   "failures": [
+    "The first price index made the query slower after merge.",
+    "The agent missed that most calls return zero rows, so the rows ratio misled it."
+   ],
+   "glossary": [
+    {
+     "meaning": "A Ruby library for feature flags.",
+     "term": "Flipper"
+    },
+    {
+     "meaning": "An index on several columns in a set order.",
+     "term": "Composite index"
+    }
+   ],
+   "lessons": [
+    "Rank queries by total time, since cheap calls can add up.",
+    "Measure after each deploy and check the full SQL text."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The agent ranks queries by total database time, not latency per call.",
+      "A 1 ms feature flag lookup ran about 28 million times a day."
+     ],
+     "name": "Ranking by total time"
+    },
+    {
+     "detail": [
+      "The Insights extension shortens IN lists when it normalizes SQL.",
+      "The real query carried 645 metric names, about 18 KB per call.",
+      "MySQL builds a range lookup for each value and each candidate index."
+     ],
+     "name": "Collapsed IN lists"
+    },
+    {
+     "detail": [
+      "A job read hundreds of thousands of rows to return under 100.",
+      "An index on ready, failed_at, and created_at lets MySQL jump to the needed range."
+     ],
+     "name": "Composite index order"
+    }
+   ],
+   "numbers": [
+    "Flag lookups fell from 28.7M to 8.3M calls per day.",
+    "Price query time fell from 16,212 s to 1,129 s per day.",
+    "Snapshot query latency fell from seconds to about 0.1 s."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 6,
+  "published": "2026-11-19",
+  "score": 8,
+  "scoredAt": "2026-11-21T01:06:58Z",
+  "summary": [
+   "PlanetScale ran its Insights Agent on its own Rails API to find slow queries and open fixes.",
+   "The first fix changed the order of a feature flag check and cut calls from 28.7M to 8.3M per day.",
+   "A new index on a billing query made it slower, with average latency rising from 27.3 ms to 47.6 ms.",
+   "The agent had missed a 645-name IN list that the Insights view had collapsed.",
+   "The team replaced the list with a Ruby filter, and p99 fell from 137 ms to 8.0 ms.",
+   "A third index fix cut a minute-by-minute job from seconds to about 0.1 s."
+  ],
+  "title": "Building PlanetScale with Insights Agent",
+  "topics": [
+   "mysql",
+   "query performance",
+   "indexing",
+   "ai agents"
+  ],
+  "url": "https://planetscale.com/blog/building-planetscale-with-insights-agent",
+  "verdict": "Worth reading",
+  "why": "A product engineer sees three real query fixes with before and after numbers, including one index that made things slower. The lessons on ranking by total time and checking SQL size apply to any MySQL app."
+ },
+ {
   "id": "stripe-11575940f2c2cd56",
   "company": "Stripe",
   "deep": {
@@ -52323,6 +52420,167 @@
   "url": "https://blog.cloudflare.com/rust-workers-emscripten-target/",
   "verdict": "Skim",
   "why": "Interesting look at running a threaded Rust async runtime inside a single-threaded JavaScript host. It is niche and still experimental."
+ },
+ {
+  "id": "cloudflare-ff4da9032d2d0257",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "nginx uses worker processes that run one event loop each and share no memory.",
+    "Each client connection, request, and upstream connection is an object with handlers that the loop calls.",
+    "Cleanup code can run while a handler still holds a pointer to the same object.",
+    "For proxied sites, Cloudflare ends every client HTTP/2 and HTTP/3 connection at its edge.",
+    "It then opens a new connection to the origin, and control frames from attackers never reach nginx.",
+    "This stops three of the five bugs, but not the resolver bug in some configurations or the mail proxy bug."
+   ],
+   "context": [
+    "nginx runs a very large share of public web servers, so a bug in it affects many sites.",
+    "Xint found the bugs and F5 published ten nginx advisories on November 18, 2026.",
+    "Five of them, called nginx2root, corrupt memory and can crash a worker or run code.",
+    "A Linux SCTP kernel bug could turn that foothold into root, and it had no fix at the time."
+   ],
+   "decisions": [
+    {
+     "choice": "Fix HTTP/2 by counting queued bytes in the window check",
+     "rejected": "",
+     "why": "A new send_queued counter keeps the invariant that the window stays below the protocol maximum, with about 6 lines."
+    },
+    {
+     "choice": "Mark a connection non-reusable when it creates a stream",
+     "rejected": "",
+     "why": "Two lines remove the case where a drain closes a connection that has a live request."
+    },
+    {
+     "choice": "Cloudflare ships no WAF rule for these bugs",
+     "rejected": "A pattern-matching managed rule",
+     "why": "The bugs sit in the protocol layer, so connection termination protects better than signatures."
+    },
+    {
+     "choice": "Advise locking the origin to Cloudflare by Tunnel, IP allowlist, or mTLS",
+     "rejected": "",
+     "why": "Protection only holds if attackers cannot reach nginx directly."
+    }
+   ],
+   "failures": [
+    "Each piece of the HTTP/2 refund logic looked correct alone, so reviews and crash-based testing missed it.",
+    "The resolver alert log line can be absent, because one variant that followed a CNAME logged nothing.",
+    "A reload keeps the old binary, so teams must restart or do a binary upgrade.",
+    "Backported distribution fixes keep the old version string, so version scans give wrong results.",
+    "Spectrum, mail proxy, DNS-only hosts, and internal servers get no protection from Cloudflare."
+   ],
+   "glossary": [
+    {
+     "meaning": "A bug where code reads or writes memory after the program has released it.",
+     "term": "Use-after-free"
+    },
+    {
+     "meaning": "A defense that randomizes memory addresses so attackers cannot predict them.",
+     "term": "ASLR"
+    },
+    {
+     "meaning": "A compiler tool that detects memory errors at run time.",
+     "term": "AddressSanitizer"
+    },
+    {
+     "meaning": "A network transport protocol that Linux supports through a kernel module.",
+     "term": "SCTP"
+    }
+   ],
+   "lessons": [
+    "Write down the invariants of shared state and assert them after each step, such as a window that must stay below a maximum.",
+    "Review cleanup paths for objects that a callback may still use.",
+    "Prefer ending untrusted protocol traffic at a front proxy, and make sure origins accept traffic only from it.",
+    "Patch tracking needs a real inventory, because version strings can mislead."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "nginx caps the send window at 2^31 minus 1 when it receives a window update.",
+      "When a stream is canceled, nginx refunds the bytes of its queued DATA frames to the connection window.",
+      "The refund has no cap, so a client can push the unsigned window past the limit.",
+      "The cap check then wraps, and later updates all pass.",
+      "Frame sizing reads the window as signed, so a huge value becomes a negative or wrong size.",
+      "The buffer pointers then cross, and a copy runs out of bounds.",
+      "The attack needs about 2^33 frames, roughly 112 GB of traffic."
+     ],
+     "name": "HTTP/2 window overflow"
+    },
+    {
+     "detail": [
+      "When free connection slots drop to one sixteenth, nginx closes connections marked reusable.",
+      "Two 2021 changes interact: one marks a connection reusable while it waits for the rest of a frame.",
+      "If that frame is HEADERS, a stream exists but the reusable flag stays set.",
+      "A proxied request that needs an upstream slot can trigger a drain that picks its own connection.",
+      "nginx frees the connection and its streams, and upstream code then uses the freed request."
+     ],
+     "name": "Reusable connection drain"
+    },
+    {
+     "detail": [
+      "The code removes the connection from the reusable queue, then asks for a slot, then adds the stream to the tree.",
+      "A drain during the slot request can close another idle stream.",
+      "The cleanup walk misses the new stream and marks the connection reusable again.",
+      "A later drain can close it in the middle of a request."
+     ],
+     "name": "HTTP/3 stream ordering"
+    },
+    {
+     "detail": [
+      "Several requests for one name wait on a single resolver node.",
+      "When the answer arrives, nginx detaches the list and calls each handler, saving the next pointer first.",
+      "If two waiting contexts belong to one request, the first handler can end that request.",
+      "Cleanup then fails to find the second context in the detached list and frees it anyway.",
+      "The loop moves on to freed memory."
+     ],
+     "name": "Resolver waiting list"
+    },
+    {
+     "detail": [
+      "With auth_http, the mail proxy holds a client connection and an auth connection that points at the session.",
+      "A queued client reply stays pending with its write handler active.",
+      "If the client resets the connection, the write fails and nginx destroys the session.",
+      "The auth connection then uses freed memory on its next event.",
+      "No valid credentials are needed."
+     ],
+     "name": "Mail proxy auth"
+    }
+   ],
+   "numbers": [
+    "Fixed versions: nginx 1.30.7 and 1.31.9, plus Plus 37.0.8.1 and 37.3.0.1.",
+    "98.9% of 11.94 million hosts with a visible version were in the affected range.",
+    "About 8.8 million services ran an affected version with HTTP/2 on, per Censys.",
+    "The overflow needs about 2^33 frames, around 112 GB, or two minutes at 10 Gbit/s.",
+    "The window bug has existed since nginx 1.9.5 in 2015.",
+    "Fixes range from 2 to 31 lines each.",
+    "nginx advisories rose from two in 2025 to 36 so far in 2026."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 30,
+  "published": "2026-11-20",
+  "score": 6.4,
+  "scoredAt": "2026-11-21T01:06:58Z",
+  "summary": [
+   "Five memory bugs in nginx were disclosed on November 18, 2026, and fixed in versions 1.30.7 and 1.31.9.",
+   "Four are use-after-free bugs, where cleanup code frees an object that a handler still uses.",
+   "The fifth is an HTTP/2 flow control overflow that existed for over ten years.",
+   "Cloudflare says its edge is not affected, and its proxy stops most attacks by ending client connections at the edge.",
+   "The authors reproduced four bugs with AddressSanitizer builds and explain each fix, which needs 2 to 31 lines.",
+   "They also list log signals, workarounds, and the steps to lock an origin down to Cloudflare."
+  ],
+  "title": "nginx2root: Five new nginx vulnerabilities, and how Cloudflare protects origins from the worst of them",
+  "topics": [
+   "security",
+   "nginx",
+   "memory safety",
+   "http2"
+  ],
+  "url": "https://blog.cloudflare.com/nginx2root/",
+  "verdict": "Skim",
+  "why": [
+   "The bug analysis shows how small, locally correct changes combine into memory corruption in event-driven C servers.",
+   "The patch and exposure advice is vendor-specific, so skim it unless you run nginx."
+  ]
  },
  {
   "id": "github-3c3e29316b61c6c0",
