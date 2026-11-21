@@ -14,4 +14,5 @@ __unconfig*
 .dev.vars*
 .env*
 data/audio
-pipeline/music/
+apps/pipeline/music/
+!.env.example

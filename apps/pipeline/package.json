@@ -1,0 +1,22 @@
+{
+  "name": "@anurags-read/pipeline",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "export-posts": "bun scripts/export-posts.ts",
+    "narrate": "bun scripts/narrate-posts.ts",
+    "speak": "bun scripts/speak-posts.ts",
+    "upload-audio": "bun scripts/upload-audio.ts",
+    "audio": "bun run narrate; bun run speak; bun run upload-audio",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anurags-read/core": "workspace:*",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@types/bun": "1.3.3",
+    "cf": "^1.0.0-rc.2",
+    "typescript": "^6.0.2"
+  }
+}
