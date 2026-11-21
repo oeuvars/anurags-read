@@ -41,7 +41,7 @@ const failures: string[] = []
 let done = 0
 
 const speak = async ({ id, script, file }: (typeof queue)[number]) => {
-  const { model, voiceId, chunkLength, latency, mp3Bitrate, seam } = SPEECH_CONFIG.render
+  const { model, voiceId, chunkLength, latency, mp3Bitrate, seam, roomTone } = SPEECH_CONFIG.render
   const response = await fetch(SPEECH_CONFIG.endpoint, {
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json', model },
@@ -49,16 +49,19 @@ const speak = async ({ id, script, file }: (typeof queue)[number]) => {
   })
   if (!response.ok) throw new Error(`${response.status} ${await response.text()}`)
 
-  // Fish returns WAV so the seams are cut before the only lossy encode.
+  // Fish returns WAV so the seams are shortened before the only lossy encode.
   const wav = join(SPEECH_CONFIG.outDir, `${id}.wav`)
   writeFileSync(wav, new Uint8Array(await response.arrayBuffer()))
   const detected = await $`ffmpeg -hide_banner -nostats -i ${wav} -af silencedetect=noise=${seam.noiseDb}dB:d=${seam.minSeconds} -f null -`.quiet()
   const log = detected.stderr.toString()
   const ends = [...log.matchAll(/silence_end: ([\d.]+)/g)].map((match) => match[1])
   // A span still open at the end of the file has no silence_end, so it runs to the end.
-  const cuts = [...log.matchAll(/silence_start: ([\d.]+)/g)].map((match, i) => `between(t,${match[1]},${ends[i] ?? 1e9})`)
-  const filter = cuts.length > 0 ? `aselect='not(${cuts.join('+')})',asetpts=N/SR/TB` : 'anull'
-  await $`ffmpeg -hide_banner -loglevel error -y -i ${wav} -af ${filter} -c:a libmp3lame -b:a ${mp3Bitrate}k ${join(SPEECH_CONFIG.outDir, file)}`
+  const cuts = [...log.matchAll(/silence_start: ([\d.]+)/g)].map(
+    (match, i) => `between(t,${Number(match[1]) + seam.keepSeconds},${ends[i] ?? 1e9})`,
+  )
+  const voice = cuts.length > 0 ? `aselect='not(${cuts.join('+')})',asetpts=N/SR/TB` : 'anull'
+  const filter = `[0:a]aformat=sample_rates=44100:channel_layouts=mono,${voice}[voice];anoisesrc=color=pink:amplitude=${roomTone}:sample_rate=44100,aformat=channel_layouts=mono[room];[voice][room]amix=inputs=2:duration=first:normalize=0`
+  await $`ffmpeg -hide_banner -loglevel error -y -i ${wav} -filter_complex ${filter} -c:a libmp3lame -b:a ${mp3Bitrate}k ${join(SPEECH_CONFIG.outDir, file)}`
   rmSync(wav)
 
   // Remove renders of this post's older page text or settings.
@@ -66,7 +69,7 @@ const speak = async ({ id, script, file }: (typeof queue)[number]) => {
     .filter((name) => name.startsWith(`${id}.`) && name !== file)
     .forEach((name) => rmSync(join(SPEECH_CONFIG.outDir, name)))
   done += 1
-  console.log(`${done}/${total}`, id, cuts.length, 'seams cut')
+  console.log(`${done}/${total}`, id, cuts.length, 'seams shortened')
 }
 
 const work = async (): Promise<void> => {

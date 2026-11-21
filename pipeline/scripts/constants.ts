@@ -26,9 +26,13 @@ export const SPEECH_CONFIG = {
     chunkLength: 300,
     latency: 'normal',
     mp3Bitrate: 64,
-    // Fish joins its chunks with stretches of pure digital silence that sound like the audio cut out.
-    // Spans at least this quiet and this long are removed, leaving the natural pause around them.
-    seam: { noiseDb: -90, minSeconds: 0.1 },
+    // Fish joins its chunks with stretches of pure digital silence that sound like the audio cut out. Spans at least
+    // this quiet and this long are shortened to keepSeconds, because a seam often holds the whole pause between
+    // two sentences and cutting it out runs them together.
+    seam: { noiseDb: -90, minSeconds: 0.1, keepSeconds: 0.3 },
+    // Pink noise this loud (peak amplitude, 0 to 1) under the whole track, so kept seams sound like a quiet room
+    // instead of dead air. 0.006 is about -58 dB RMS, the level of the voice's own pauses.
+    roomTone: 0.006,
   },
 } as const
 
