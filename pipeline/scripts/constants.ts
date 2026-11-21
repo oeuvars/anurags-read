@@ -5,6 +5,8 @@ export const NARRATION_CONFIG = {
   maxTokens: 16000,
   concurrency: 4,
   maxRetries: 4,
+  // Tries per post when the script check rejects Claude's output.
+  attempts: 3,
   postsPath: 'data/posts.json',
   outPath: 'data/narrations.json',
   rulesPath: 'pipeline/narration-rules.md',

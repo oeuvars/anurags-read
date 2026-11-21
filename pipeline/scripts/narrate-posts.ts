@@ -110,6 +110,16 @@ const narrate = async ({ id, input, hash }: (typeof queue)[number]) => {
     { at: 0, lost: [] as string[] },
   ).lost
   if (missing.length > 0) throw new Error(`dropped page words: ${missing.slice(0, 8).join(', ')}`)
+  // Real stumbles repeat one or two words. A longer repeat echoes a finished phrase, unless the page itself has it.
+  const page = words(input).join(' ')
+  const echoes = spoken.flatMap((_, i) =>
+    [3, 4, 5, 6, 7, 8].flatMap((n) => {
+      const chunk = spoken.slice(i, i + n).join(' ')
+      const echoed = i + 2 * n <= spoken.length && spoken.slice(i + n, i + 2 * n).join(' ') === chunk
+      return echoed && !page.includes(`${chunk} ${chunk}`) ? [chunk] : []
+    }),
+  )
+  if (echoes.length > 0) throw new Error(`echoed phrases: ${echoes.slice(0, 4).join(' | ')}`)
 
   narrations[id] = { hash, script }
   // Written after every post so an interrupted run keeps what it finished. Sorted keys keep diffs small.
@@ -122,7 +132,12 @@ const narrate = async ({ id, input, hash }: (typeof queue)[number]) => {
 const work = async (): Promise<void> => {
   const job = queue.shift()
   if (!job) return
-  await narrate(job).catch((error) => failures.push(`${job.id}: ${error instanceof Error ? error.message : error}`))
+  // A rejected script is usually fine on a second try, so each post gets a few attempts before it counts as failed.
+  const attempt = (left: number): Promise<unknown> =>
+    narrate(job).catch((error) =>
+      left > 1 ? attempt(left - 1) : failures.push(`${job.id}: ${error instanceof Error ? error.message : error}`),
+    )
+  await attempt(NARRATION_CONFIG.attempts)
   return work()
 }
 
