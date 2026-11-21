@@ -1,21 +1,12 @@
 export const NARRATION_CONFIG = {
-  // Inserting speech habits into fixed text needs no reasoning; Haiku 5.5 does it for about 1/40 of Opus's price.
-  model: 'claude-haiku-5-5',
-  effort: 'low',
-  maxTokens: 16000,
-  concurrency: 8,
-  maxRetries: 4,
-  // Tries per paragraph when the script check rejects Claude's output, before the paragraph is read plain.
-  attempts: 8,
-  // Long paragraphs go to Haiku in sentence groups of about this many characters; one slip in a long request
-  // otherwise threw away the whole paragraph.
-  groupChars: 600,
-  // Opus reads each Haiku script against its page and writes its own fix for every paragraph it flags. It runs
-  // through `claude -p` on the Claude Code subscription, so `model` is a CLI model alias.
+  // Both run through `claude -p` on the Claude Code subscription, so `model` is a CLI model alias. Opus writes the
+  // whole post at high effort, then reads its script back against the page at low effort and fixes what it flags.
+  writer: { model: 'opus', effort: 'high' },
   review: { model: 'opus', effort: 'low', rulesPath: 'pipeline/narration-review.md' },
-  // Sections where the narrator may react; the header is index 0 and always may. Context, numbers, failures and
-  // the glossary describe problems or facts, where a reaction reads as approving of them.
-  reactingSections: ['Architecture', 'Mechanisms', 'Design decisions', 'Lessons you can use', 'What they built'],
+  // Posts written at once; each is two subscription requests or more.
+  concurrency: 3,
+  // Rounds of rewriting the paragraphs that fail the word check, before one is read as the page has it.
+  attempts: 3,
   ordinals: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'],
   // Speech reorders small words ("It then forwards" becomes "And then it forwards"). Up to this many of these
   // words may go missing from a paragraph; every other page word must survive in order.
@@ -23,21 +14,6 @@ export const NARRATION_CONFIG = {
     max: 3,
     words: ['a', 'an', 'the', 'and', 'then', 'so', 'it', 'its', 'is', 'was', 'with', 'also', 'that', 'this', 'to', 'of', 'in', 'on', 'for', 'as', 'has', 'have', 'they', 'which', 'but'],
   },
-  // Paragraphs are written one at a time, so the code hands each one a different reaction to keep them from repeating.
-  reactions: [
-    'I like that.',
-    "That's smart.",
-    'Which makes sense.',
-    "That's, that's the right call.",
-    'Pretty clever, you know?',
-    "And that's the part I like.",
-    "That's a good one.",
-    'Which, you know, I respect.',
-    "That's the way to do it.",
-    'Smart, really smart.',
-    "It's simple, and it works.",
-    "That's, uh, that's nice.",
-  ],
   postsPath: 'data/posts.json',
   outPath: 'data/narrations.json',
   rulesPath: 'pipeline/narration-rules.md',

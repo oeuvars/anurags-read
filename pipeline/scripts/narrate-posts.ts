@@ -1,15 +1,14 @@
 /**
- * Turn each post's article page into a narration script: the page text word for word, in page order, with the
- * narrator's speech habits from pipeline/narration-rules.md added by Claude, one paragraph per request. Every page
- * word must survive in order; a paragraph whose rewrite keeps failing that check is read as the page has it.
+ * Turn each post's article page into a narration script: the page text in page order, told the way
+ * pipeline/narration-rules.md describes. Opus writes the whole post, then reviews it against the page and fixes what
+ * it flags. Every page word must survive in order; a paragraph that keeps failing that check is read as the page has it.
  *
  * Covers posts scoring at least NARRATION_CONFIG.minScore, or the post ids given. A post is narrated again only
- * when its page text, the rules or the model settings change. Needs ANTHROPIC_API_KEY or an `ant auth login` profile.
- * Usage: bun run narrate [post id ...]
+ * when its page text, the rules or the model settings change. Runs on the Claude Code subscription the `claude` CLI
+ * is logged in with. Usage: bun run narrate [post id ...]
  */
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import Anthropic from '@anthropic-ai/sdk'
 import { $ } from 'bun'
 import { z } from 'zod'
 import { PostParser } from '../../src/posts/catalog/post-parser'
@@ -17,7 +16,7 @@ import type { Post } from '../../src/posts/types'
 import { NARRATION_CONFIG } from './constants'
 
 const ids = new Set(process.argv.slice(2))
-const { model, effort, groupChars, reactions, review, reactingSections } = NARRATION_CONFIG
+const { writer, review } = NARRATION_CONFIG
 const rules = readFileSync(NARRATION_CONFIG.rulesPath, 'utf8')
 const reviewRules = readFileSync(NARRATION_CONFIG.review.rulesPath, 'utf8')
 // The page's own parser, so older documents' shapes read the same here as on the page.
@@ -29,8 +28,12 @@ const narrations: Record<string, { hash: string; script: string }> = existsSync(
 const unknown = [...ids].filter((id) => !posts.some((post) => post.id === id))
 if (unknown.length > 0) throw new Error(`Unknown post ids: ${unknown.join(', ')}`)
 
-// Headings, names and table cells carry no full stop on the page; the voice needs one to pause after them.
-const sentence = (text: string) => (/[.?!]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`)
+// Headings, names and table cells carry no full stop on the page; the voice needs one to pause after them. Quotes and
+// brackets go: the voice engine reads square brackets as directions, and code such as map[string] holds them.
+const sentence = (text: string) => {
+  const clean = text.replace(/["“”<>]/g, '').replace(/[[\]]/g, ' ').replace(/\s+/g, ' ').trim()
+  return /[.?!]$/.test(clean) ? clean : `${clean}.`
+}
 
 const ordinal = (i: number) => NARRATION_CONFIG.ordinals[i] ?? `number ${i + 1}`
 
@@ -82,17 +85,16 @@ const queue = posts
   .filter((post) => (ids.size === 0 ? post.score >= NARRATION_CONFIG.minScore : ids.has(post.id)))
   .map((post) => {
     const input = pageText(post)
-    // Haiku kept rephrasing titles, so the code speaks the title itself and Haiku only gets the why after it.
+    // The code says the title itself, so a rewrite can't rephrase it; the writer starts from the why after it.
     const title = sentence(post.title.replace(/\s*[—–]\s*/g, ', '))
     const why = post.why ? sentence(post.why) : ''
     const hash = createHash('sha256')
-      .update(JSON.stringify({ rules, reviewRules, model, effort, groupChars, reactions, reactingSections, review, title, input }))
+      .update(JSON.stringify({ rules, reviewRules, writer, review, title, input }))
       .digest('hex')
     return { id: post.id, title, why, input, hash }
   })
   .filter((job) => narrations[job.id]?.hash !== job.hash)
 
-const client = new Anthropic({ maxRetries: NARRATION_CONFIG.maxRetries })
 const total = queue.length
 const failures: string[] = []
 let done = 0
@@ -127,103 +129,92 @@ const problemIn = ({ script, paragraph }: { script: string; paragraph: string })
   return null
 }
 
-/** One stretch of page text in the narrator's voice, from Haiku, or an error when it fails a check. */
-const rewrite = async ({ paragraph, reaction }: { paragraph: string; reaction: string }) => {
-  const response = await client.messages.create({
-    model,
-    max_tokens: NARRATION_CONFIG.maxTokens,
-    thinking: { type: 'disabled' },
-    output_config: { effort },
-    system: rules,
-    messages: [{ role: 'user', content: `<page>\n${paragraph}\n</page>\nReaction line: ${reaction}` }],
-  })
-  if (response.stop_reason !== 'end_turn') throw new Error(`stopped with ${response.stop_reason}`)
-  const script = response.content
-    .flatMap((block) => (block.type === 'text' ? [block.text] : []))
-    .join('')
-    .trim()
-  const problem = problemIn({ script, paragraph })
-  if (problem) throw new Error(problem)
-  return script
+// The CLI runs on the Claude Code subscription it is logged in with. Bun loads ANTHROPIC_API_KEY from .env, and a
+// CLI that inherits it bills the API instead.
+const subscriptionEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== 'ANTHROPIC_API_KEY'))
+
+/** One `claude -p` request with no tools, session or settings, whose reply must match `schema`. */
+const ask = async <Reply extends z.ZodType>({
+  model,
+  effort,
+  system,
+  prompt,
+  schema,
+}: {
+  model: string
+  effort: string
+  system: string
+  prompt: string
+  schema: Reply
+}): Promise<z.infer<Reply>> => {
+  // The CLI's validator knows draft 7, not the 2020-12 draft zod targets by default.
+  const json = JSON.stringify(z.toJSONSchema(schema, { target: 'draft-7' }))
+  const output = await $`claude -p --model ${model} --effort ${effort} --output-format json --json-schema ${json} --system-prompt ${system} --tools ${''} --no-session-persistence --strict-mcp-config --setting-sources ${''} < ${new Response(prompt)}`
+    .env(subscriptionEnv)
+    .quiet()
+  // What `claude -p --output-format json` prints; structured_output holds the reply that matched the schema.
+  const run = z
+    .object({ is_error: z.boolean(), result: z.string().optional(), structured_output: schema.nullish() })
+    .parse(JSON.parse(output.stdout.toString()))
+  if (run.is_error || !run.structured_output) throw new Error(`claude -p failed: ${run.result ?? 'no structured output'}`)
+  return run.structured_output
 }
 
-// Small requests keep one slip from costing a whole paragraph. A group that keeps failing is read as the page has it.
-const voice = ({ paragraph, reaction }: { paragraph: string; reaction: string }, left: number = NARRATION_CONFIG.attempts): Promise<string | null> =>
-  rewrite({ paragraph, reaction }).catch((error) => {
-    if (left > 1) return voice({ paragraph, reaction }, left - 1)
-    console.log(`  read plain: "${paragraph.slice(0, 50)}…", ${error instanceof Error ? error.message : error}`)
-    return null
-  })
+const numbered = (paragraphs: { number: number; text: string }[]) =>
+  paragraphs.map(({ number, text }) => `${number}. ${text}`).join('\n\n')
 
-/** A paragraph cut at sentence ends into groups of about groupChars, the size Haiku rewrites reliably. */
-const groupsOf = (paragraph: string) =>
-  paragraph
-    .split(/(?<=[.?!])\s+(?=[A-Z0-9])/)
-    .reduce<string[]>((groups, line) => {
-      const last = groups.at(-1)
-      return last !== undefined && last.length + line.length < groupChars
-        ? [...groups.slice(0, -1), `${last} ${line}`]
-        : [...groups, line]
-    }, [])
+const Written = z.object({ paragraphs: z.array(z.object({ number: z.number().int(), text: z.string() })) })
 
-/** One page paragraph in the narrator's voice, its groups written in parallel. */
-const voiceParagraph = async ({ paragraph, reaction }: { paragraph: string; reaction: string }) => {
-  const groups = groupsOf(paragraph)
-  // Only a paragraph's last group gets the reaction, so a paragraph reacts at most once.
-  const voiced = await Promise.all(
-    groups.map((group, g) => voice({ paragraph: group, reaction: g === groups.length - 1 ? reaction : 'none' })),
-  )
-  return { text: voiced.map((text, g) => text ?? groups[g]).join(' '), unvoiced: voiced.includes(null) }
+/**
+ * The page's paragraphs in the narrator's voice, keyed by index. Opus writes them all in one request, so the post
+ * reads as one story; paragraphs that fail the checks go back with what failed, up to `attempts` rounds.
+ */
+const writePost = async (page: string[]) => {
+  const write = async (todo: { index: number; notes: string }[], left: number): Promise<Map<number, string>> => {
+    const prompt = `<page>\n${numbered(todo.map(({ index }) => ({ number: index + 1, text: page[index] })))}\n</page>${
+      todo.some(({ notes }) => notes) ? `\n\nYour last version of these paragraphs failed a check:\n${todo.map(({ index, notes }) => `${index + 1}. ${notes}`).join('\n')}` : ''
+    }`
+    const { paragraphs } = await ask({ ...writer, system: rules, prompt, schema: Written })
+    const results = todo.map(({ index }) => {
+      const text = paragraphs.find(({ number }) => number === index + 1)?.text ?? ''
+      return { index, text, problem: text ? problemIn({ script: text, paragraph: page[index] }) : 'missing from the reply' }
+    })
+    const passed = new Map(results.flatMap(({ index, text, problem }) => (problem ? [] : [[index, text] as const])))
+    const failed = results.flatMap(({ index, problem }) => (problem ? [{ index, notes: problem }] : []))
+    if (failed.length === 0 || left <= 1) {
+      failed.forEach(({ index, notes }) => console.log(`  read plain: paragraph ${index + 1}, ${notes}`))
+      return passed
+    }
+    return new Map([...passed, ...(await write(failed, left - 1))])
+  }
+  return write(page.map((_, index) => ({ index, notes: '' })), NARRATION_CONFIG.attempts)
 }
 
 const Review = z.object({
   problems: z.array(z.object({ paragraph: z.number().int(), issue: z.string(), fixed: z.string() })),
 })
-// What `claude -p --output-format json` prints; structured_output holds the reply that matched the schema.
-const ReviewRun = z.object({ is_error: z.boolean(), result: z.string().optional(), structured_output: Review.nullish() })
-// The CLI's validator knows draft 7, not the 2020-12 draft zod targets by default.
-const reviewSchema = JSON.stringify(z.toJSONSchema(Review, { target: 'draft-7' }))
-// The review runs on the Claude Code subscription the CLI is logged in with. Bun loads ANTHROPIC_API_KEY from .env,
-// and a CLI that inherits it bills the API instead.
-const subscriptionEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== 'ANTHROPIC_API_KEY'))
-
-const numbered = (paragraphs: string[]) => paragraphs.map((text, i) => `${i + 1}. ${text}`).join('\n\n')
-
-/** Opus's verdict on each script paragraph it flags, with its own fixed version, keyed by paragraph index. */
-const reviewScript = async ({ page, script, unvoiced }: { page: string[]; script: string[]; unvoiced: number[] }) => {
-  const prompt = `<page>\n${numbered(page)}\n</page>\n<script>\n${numbered(script)}\n</script>\nUnvoiced: ${unvoiced.map((i) => i + 1).join(', ') || 'none'}`
-  const output = await $`claude -p --model ${review.model} --effort ${review.effort} --output-format json --json-schema ${reviewSchema} --system-prompt ${reviewRules} --tools ${''} --no-session-persistence --strict-mcp-config --setting-sources ${''} < ${new Response(prompt)}`
-    .env(subscriptionEnv)
-    .quiet()
-  const run = ReviewRun.parse(JSON.parse(output.stdout.toString()))
-  if (run.is_error || !run.structured_output) throw new Error(`review failed: ${run.result ?? 'no structured output'}`)
-  return new Map(run.structured_output.problems.map(({ paragraph, issue, fixed }) => [paragraph - 1, { issue, fixed }]))
-}
 
 const narrate = async ({ id, title, why, input, hash }: (typeof queue)[number]) => {
-  // The first paragraph Haiku and the reviewer see is the why alone; the spoken title goes in front of it at the end.
+  // The first paragraph the writer and the reviewer see is the why alone; the spoken title goes in front at the end.
   const page = [why || title, ...input.split('\n\n').slice(1)]
-  // Each post starts at a different point in the reaction pool, taken from its id, so posts don't all open alike.
-  const offset = parseInt(createHash('sha256').update(id).digest('hex').slice(0, 8), 16)
-  const reactionFor = (i: number) =>
-    i === 0 || reactingSections.some((heading) => page[i].startsWith(`${heading}.`))
-      ? reactions[(offset + i) % reactions.length]
-      : 'none'
+  const written = await writePost(page)
+  const drafts = page.map((paragraph, i) => written.get(i) ?? paragraph)
 
-  const drafts = await Promise.all(page.map((paragraph, i) => voiceParagraph({ paragraph, reaction: reactionFor(i) })))
-  // Opus reads the whole draft against the page, fixes what it flags and voices the stretches Haiku couldn't. A fix
-  // that fails the same checks as Haiku's drafts leaves that paragraph as the page has it.
-  const flagged = await reviewScript({
-    page,
-    script: drafts.map((draft) => draft.text),
-    unvoiced: drafts.flatMap((draft, i) => (draft.unvoiced ? [i] : [])),
+  // Opus reads the whole draft against the page, fixes what it flags and voices paragraphs the writer couldn't. A
+  // fix that fails the same checks leaves that paragraph as the page has it.
+  const unvoiced = page.flatMap((_, i) => (written.has(i) ? [] : [i + 1]))
+  const { problems } = await ask({
+    ...review,
+    system: reviewRules,
+    prompt: `<page>\n${numbered(page.map((text, i) => ({ number: i + 1, text })))}\n</page>\n<script>\n${numbered(drafts.map((text, i) => ({ number: i + 1, text })))}\n</script>\nUnvoiced: ${unvoiced.join(', ') || 'none'}`,
+    schema: Review,
   })
   const reviewed = drafts.map((draft, i) => {
-    const flag = flagged.get(i)
-    if (!flag) return draft.text
+    const flag = problems.find(({ paragraph }) => paragraph === i + 1)
+    if (!flag) return draft
     const problem = problemIn({ script: flag.fixed, paragraph: page[i] })
-    console.log(`  ${id} paragraph ${i + 1}: ${flag.issue}${problem ? ` Fix rejected, ${problem}; read plain.` : ''}`)
-    return problem ? page[i] : flag.fixed
+    console.log(`  ${id} paragraph ${i + 1}: ${flag.issue}${problem ? ` Fix rejected, ${problem}.` : ''}`)
+    return problem ? draft : flag.fixed
   })
   const script = reviewed.map((text, i) => (i === 0 && why ? `So, this one is ${title} ${text}` : text)).join('\n\n')
   const plain = reviewed.filter((text, i) => text === page[i]).length
