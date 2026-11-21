@@ -10,7 +10,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import Anthropic from '@anthropic-ai/sdk'
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
+import { $ } from 'bun'
 import { z } from 'zod'
 import { PostParser } from '../../src/posts/catalog/post-parser'
 import type { Post } from '../../src/posts/types'
@@ -179,25 +179,25 @@ const voiceParagraph = async ({ paragraph, reaction }: { paragraph: string; reac
 const Review = z.object({
   problems: z.array(z.object({ paragraph: z.number().int(), issue: z.string(), fixed: z.string() })),
 })
+// What `claude -p --output-format json` prints; structured_output holds the reply that matched the schema.
+const ReviewRun = z.object({ is_error: z.boolean(), result: z.string().optional(), structured_output: Review.nullish() })
+// The CLI's validator knows draft 7, not the 2020-12 draft zod targets by default.
+const reviewSchema = JSON.stringify(z.toJSONSchema(Review, { target: 'draft-7' }))
+// The review runs on the Claude Code subscription the CLI is logged in with. Bun loads ANTHROPIC_API_KEY from .env,
+// and a CLI that inherits it bills the API instead.
+const subscriptionEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== 'ANTHROPIC_API_KEY'))
 
 const numbered = (paragraphs: string[]) => paragraphs.map((text, i) => `${i + 1}. ${text}`).join('\n\n')
 
 /** Opus's verdict on each script paragraph it flags, with its own fixed version, keyed by paragraph index. */
 const reviewScript = async ({ page, script, unvoiced }: { page: string[]; script: string[]; unvoiced: number[] }) => {
-  const response = await client.messages.parse({
-    model: review.model,
-    max_tokens: NARRATION_CONFIG.maxTokens,
-    output_config: { effort: review.effort, format: zodOutputFormat(Review) },
-    system: reviewRules,
-    messages: [
-      {
-        role: 'user',
-        content: `<page>\n${numbered(page)}\n</page>\n<script>\n${numbered(script)}\n</script>\nUnvoiced: ${unvoiced.map((i) => i + 1).join(', ') || 'none'}`,
-      },
-    ],
-  })
-  if (!response.parsed_output) throw new Error(`review stopped with ${response.stop_reason}`)
-  return new Map(response.parsed_output.problems.map(({ paragraph, issue, fixed }) => [paragraph - 1, { issue, fixed }]))
+  const prompt = `<page>\n${numbered(page)}\n</page>\n<script>\n${numbered(script)}\n</script>\nUnvoiced: ${unvoiced.map((i) => i + 1).join(', ') || 'none'}`
+  const output = await $`claude -p --model ${review.model} --effort ${review.effort} --output-format json --json-schema ${reviewSchema} --system-prompt ${reviewRules} --tools ${''} --no-session-persistence --strict-mcp-config --setting-sources ${''} < ${new Response(prompt)}`
+    .env(subscriptionEnv)
+    .quiet()
+  const run = ReviewRun.parse(JSON.parse(output.stdout.toString()))
+  if (run.is_error || !run.structured_output) throw new Error(`review failed: ${run.result ?? 'no structured output'}`)
+  return new Map(run.structured_output.problems.map(({ paragraph, issue, fixed }) => [paragraph - 1, { issue, fixed }]))
 }
 
 const narrate = async ({ id, title, why, input, hash }: (typeof queue)[number]) => {

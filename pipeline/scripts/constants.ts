@@ -10,8 +10,9 @@ export const NARRATION_CONFIG = {
   // Long paragraphs go to Haiku in sentence groups of about this many characters; one slip in a long request
   // otherwise threw away the whole paragraph.
   groupChars: 600,
-  // Opus reads each Haiku script against its page and writes its own fix for every paragraph it flags.
-  review: { model: 'claude-opus-5-5', effort: 'low', rulesPath: 'pipeline/narration-review.md' },
+  // Opus reads each Haiku script against its page and writes its own fix for every paragraph it flags. It runs
+  // through `claude -p` on the Claude Code subscription, so `model` is a CLI model alias.
+  review: { model: 'opus', effort: 'low', rulesPath: 'pipeline/narration-review.md' },
   // Sections where the narrator may react; the header is index 0 and always may. Context, numbers, failures and
   // the glossary describe problems or facts, where a reaction reads as approving of them.
   reactingSections: ['Architecture', 'Mechanisms', 'Design decisions', 'Lessons you can use', 'What they built'],
