@@ -1,6 +1,7 @@
 import { Link, createFileRoute, useCanGoBack, useNavigate, useRouter } from '@tanstack/solid-router'
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from 'solid-js'
 import type { JSX } from 'solid-js'
+import { NarrationPlayer } from '../audio/components/narration-player'
 import { SiteBrand } from '../components/site-brand'
 import { SiteFooter } from '../components/site-footer'
 import { Grid } from '../components/ui/grid'
@@ -256,19 +257,27 @@ function Article() {
       {/* The reading list's header, cell for cell: the brand, a two-tone sentence, and a right-aligned column. */}
       <Grid as="header" colsMd={2} colsLg={4} class="items-start gap-x-6 gap-y-5">
         <SiteBrand onClick={onBrand} />
-        <Typography as="div" variant="headline" tone="muted" class="rise md:order-last md:col-span-2 lg:order-0">
-          <Typography {...BLOCK_ATTRS} as="h1" class="inline">
-            <a href={post().url} target="_blank" rel="noopener" class="text-ink hover:text-signal">
-              {post().title}
-              {titleStop()}
-            </a>
-          </Typography>{' '}
-          <Show when={post().why}>
-            <Typography {...BLOCK_ATTRS} as="span">
-              {post().why}
-            </Typography>
+        <Stack class="rise md:order-last md:col-span-2 lg:order-0">
+          <Typography as="div" variant="headline" tone="muted">
+            <Typography {...BLOCK_ATTRS} as="h1" class="inline">
+              <a href={post().url} target="_blank" rel="noopener" class="text-ink hover:text-signal">
+                {post().title}
+                {titleStop()}
+              </a>
+            </Typography>{' '}
+            <Show when={post().why}>
+              <Typography {...BLOCK_ATTRS} as="span">
+                {post().why}
+              </Typography>
+            </Show>
+          </Typography>
+          {/* Keyed, so moving to another post builds a new player for its audio. */}
+          <Show when={post().audio} keyed>
+            {(audioKey) => (
+              <NarrationPlayer audioKey={audioKey} title={`${post().title}${titleStop()}`} company={post().company} />
+            )}
           </Show>
-        </Typography>
+        </Stack>
         {/* The facts, set like the list's filter column; each label is for screen readers, the values speak for themselves. */}
         <Stack gap="1.5" class="rise text-sm [animation-delay:40ms] md:items-end md:text-right lg:col-start-4">
           <Stack as="dl" gap="1.5" class="md:items-end">

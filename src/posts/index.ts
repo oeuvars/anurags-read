@@ -11,7 +11,7 @@ export class Posts {
 
   /** Every post without its breakdowns, for the reading list. */
   summaries(): PostSummary[] {
-    return this.#catalog.all().map(({ deep: _deep, brief: _brief, ...summary }) => summary)
+    return this.#catalog.all().map(({ deep: _deep, brief: _brief, audio: _audio, ...summary }) => summary)
   }
 
   find(id: string): Post | undefined {

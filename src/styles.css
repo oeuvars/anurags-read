@@ -17,6 +17,8 @@
   --signal: #e31e0d;
   /* Strong ease-out: movement starts at once and settles softly. */
   --ease-snap: cubic-bezier(0.23, 1, 0.32, 1);
+  /* The drawer's slide: quick out of the edge, long settle (vaul's curve). */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   color-scheme: light;
 }
 
@@ -43,6 +45,8 @@
 @layer base {
   html {
     scrollbar-color: var(--muted) var(--paper);
+    /* The page keeps its scrollbar's room when the narration drawer locks scrolling, so nothing shifts sideways. */
+    scrollbar-gutter: stable;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -213,6 +217,123 @@
       @starting-style {
         transform: none;
       }
+    }
+  }
+
+  /*
+   * The narration drawer (src/audio/components/narration-player.tsx). The overlay frosts the page; the sheet is a
+   * band of paper with no border or corners that slides up from the bottom edge and follows a drag through --drag.
+   * Closed, both are hidden once their slide ends.
+   */
+  html[data-drawer] {
+    overflow: hidden;
+  }
+  .narration-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: color-mix(in oklch, var(--paper) 35%, transparent);
+    backdrop-filter: blur(10px) saturate(1.1);
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 460ms var(--ease-drawer),
+      visibility 0s 460ms;
+  }
+  /* A <dialog> that stays open and is hidden by transform and visibility instead, so it can slide out. The resets
+     undo the browser's dialog box: border, padding, centring margin and fit-content size. */
+  .narration-sheet {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 31;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    border: 0;
+    padding: 0 0 env(safe-area-inset-bottom);
+    color: inherit;
+    background: var(--paper);
+    touch-action: none;
+    transform: translateY(100%);
+    visibility: hidden;
+    transition:
+      transform 460ms var(--ease-drawer),
+      visibility 0s 460ms;
+  }
+  .narration-overlay[data-open],
+  .narration-sheet[data-open] {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  .narration-sheet[data-open] {
+    transform: translateY(var(--drag, 0px));
+  }
+  .narration-sheet[data-dragging] {
+    transition: none;
+  }
+
+  /*
+   * Play and pause are one glyph in two halves. Each half is a four-point polygon: as play, the left and right slices
+   * of the triangle; as pause, the two bars. The point counts match, so the clip-paths morph between them.
+   */
+  .narration-morph {
+    position: relative;
+    display: block;
+    width: 14px;
+    height: 16px;
+  }
+  .narration-morph > i {
+    position: absolute;
+    inset: 0;
+    background: currentColor;
+    transition: clip-path 220ms var(--ease-snap);
+  }
+  .narration-morph > i:first-child {
+    clip-path: polygon(0 0, 50% 25%, 50% 75%, 0 100%);
+  }
+  .narration-morph > i:last-child {
+    clip-path: polygon(50% 25%, 100% 50%, 100% 50%, 50% 75%);
+  }
+  [data-playing] > .narration-morph > i:first-child {
+    clip-path: polygon(0 0, 34% 0, 34% 100%, 0 100%);
+  }
+  [data-playing] > .narration-morph > i:last-child {
+    clip-path: polygon(66% 0, 100% 0, 100% 100%, 66% 100%);
+  }
+
+  /* Listen's bars while a narration is under way; they hold still while it is paused. */
+  .narration-bars > span {
+    width: 2px;
+    height: 100%;
+    background: currentColor;
+    transform-origin: bottom;
+    animation: narration-bar 900ms ease-in-out infinite alternate;
+  }
+  .narration-bars > span:nth-child(2) {
+    animation-delay: -300ms;
+  }
+  .narration-bars > span:nth-child(3) {
+    animation-delay: -600ms;
+  }
+  .narration-bars[data-paused] > span {
+    animation-play-state: paused;
+  }
+  @keyframes narration-bar {
+    from {
+      transform: scaleY(0.3);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .narration-overlay,
+    .narration-sheet,
+    .narration-morph > i {
+      transition-duration: 0ms;
+    }
+    .narration-bars > span {
+      animation: none;
     }
   }
 }

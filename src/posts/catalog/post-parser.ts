@@ -5,11 +5,13 @@ type Fields = Record<string, unknown>
 
 /** Turns stored post documents into typed posts, tolerating the shapes older documents used. */
 export class PostParser {
-  parseAll(raw: unknown): Post[] {
-    return this.#records(raw).map((fields) => this.#post(fields))
+  /** `audio` is data/audio.json: each post id mapped to its narration's object key. */
+  parseAll({ raw, audio }: { raw: unknown; audio: unknown }): Post[] {
+    const keys = this.#isFields(audio) ? audio : {}
+    return this.#records(raw).map((fields) => this.#post({ x: fields, keys }))
   }
 
-  #post(x: Fields): Post {
+  #post({ x, keys }: { x: Fields; keys: Fields }): Post {
     return {
       id: this.#text(x.id),
       company: this.#text(x.company),
@@ -25,6 +27,7 @@ export class PostParser {
       summary: this.#sentences(x.summary),
       deep: this.#deep(x.deep),
       brief: this.#brief(x.brief),
+      audio: this.#text(keys[this.#text(x.id)]) || null,
     }
   }
 

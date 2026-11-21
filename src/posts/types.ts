@@ -58,6 +58,8 @@ export interface PostSummary {
 export interface Post extends PostSummary {
   deep: Deep | null
   brief: Brief | null
+  /** The narration's object key in the audio bucket, or null when the post has no narration. */
+  audio: string | null
 }
 
 export interface ListSearch {
