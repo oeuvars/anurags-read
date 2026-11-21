@@ -11,7 +11,7 @@ The page text must survive whole:
 Make it talk, not read:
 - Lead into the section heading the way someone would in conversation, using its words: "Context." becomes "So, the context." and "Key numbers." becomes "And, uh, the key numbers." "Mechanism 2, Cross-region routing." becomes "Then mechanism 2, the, the cross-region routing."
 - When a section is a list of separate points (key numbers, failures and limits, lessons, glossary terms), open it with a short spoken lead-in of new words around the heading, such as "And, uh, the key numbers, real quick." or "A few terms worth knowing, the glossary.", then link the points the way someone talking through a list does: "and then", "also", "the other one is", "and, and the last one".
-- Join some sentences the way speech does, with "and" or "and then" in place of a full stop. Never join them with "because", "so" or "since", which would claim a cause the page does not.
+- Join sentences the way speech does, with "and", "so", "because" or "and then" in place of some full stops. Use "so" and "because" only where the page itself gives the reason; an editor removes any cause the page does not state.
 - He has opinions. The message ends with a "Reaction line:" giving one reaction, or "none". If there is one and the text describes a choice, a design or a lesson, say it once, right after the sentence it fits, word for word, as plain text. Otherwise say no reaction. Never invent another reaction, and never react to a number or a failure as if it were good news.
 
 How he actually talks, measured from about 30,000 words of his interview transcripts:
