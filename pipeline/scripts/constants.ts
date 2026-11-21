@@ -1,8 +1,19 @@
+export const NARRATION_CONFIG = {
+  model: 'claude-opus-5-5',
+  // Adding speech habits to fixed text needs little reasoning, and Opus 5.5 can't turn thinking off.
+  effort: 'low',
+  maxTokens: 16000,
+  concurrency: 4,
+  maxRetries: 4,
+  postsPath: 'data/posts.json',
+  outPath: 'data/narrations.json',
+  rulesPath: 'pipeline/narration-rules.md',
+  // Without post ids, posts scoring at least this get a narration, and so audio: Skim, Worth reading and Must read.
+  minScore: 5,
+} as const
+
 export const SPEECH_CONFIG = {
   endpoint: 'https://api.fish.audio/v1/tts',
-  postsPath: 'data/posts.json',
-  // Without post ids, posts scoring at least this get audio: Skim, Worth reading and Must read.
-  minScore: 5,
   concurrency: 2,
   outDir: 'data/audio',
   // Everything that changes how a render sounds. It goes into each file's hash, so changing it renders every post again.

@@ -9,9 +9,10 @@
     "deploy": "cf deploy",
     "lint": "oxlint --deny-warnings",
     "export-posts": "bun pipeline/scripts/export-posts.ts",
+    "narrate": "bun pipeline/scripts/narrate-posts.ts",
     "speak": "bun pipeline/scripts/speak-posts.ts",
     "upload-audio": "bun pipeline/scripts/upload-audio.ts",
-    "audio": "bun run speak; bun run upload-audio"
+    "audio": "bun run narrate; bun run speak; bun run upload-audio"
   },
   "dependencies": {
     "@kobalte/core": "0.13.11",
@@ -27,6 +28,7 @@
     "tailwindcss": "^4.1.18"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.12.0",
     "@cloudflare/vite-plugin": "2.0.0-rc.2",
     "@tanstack/devtools-vite": "0.8.7",
     "@types/bun": "1.3.3",
