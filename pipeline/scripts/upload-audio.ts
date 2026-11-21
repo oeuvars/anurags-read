@@ -13,13 +13,13 @@ const manifest: Record<string, string> = existsSync(AUDIO_CONFIG.manifestPath)
   : {}
 
 const uploads = readdirSync(AUDIO_CONFIG.dir)
-  .filter((name) => name.endsWith('.m4a'))
+  .filter((name) => name.endsWith('.mp3'))
   .map((key) => ({ id: key.slice(0, key.indexOf('.')), key }))
   .filter(({ id, key }) => manifest[id] !== key)
 
 console.log(uploads.length, 'files to upload')
 for (const [index, { id, key }] of uploads.entries()) {
-  await $`bunx cf r2 objects put ${key} --bucket-name ${AUDIO_CONFIG.bucket} --file ${join(AUDIO_CONFIG.dir, key)} --content-type audio/mp4 --quiet`
+  await $`bunx cf r2 objects put ${key} --bucket-name ${AUDIO_CONFIG.bucket} --file ${join(AUDIO_CONFIG.dir, key)} --content-type audio/mpeg --quiet`
   const previous = manifest[id]
   if (previous) await $`bunx cf r2 objects delete ${previous} --bucket-name ${AUDIO_CONFIG.bucket} --quiet`
   manifest[id] = key

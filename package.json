@@ -10,7 +10,7 @@
     "lint": "oxlint --deny-warnings",
     "export-posts": "bun pipeline/scripts/export-posts.ts",
     "narrate": "bun pipeline/scripts/narrate-posts.ts",
-    "speak": "uv run pipeline/scripts/speak-posts.py",
+    "speak": "bun pipeline/scripts/speak-posts.ts",
     "upload-audio": "bun pipeline/scripts/upload-audio.ts"
   },
   "dependencies": {
