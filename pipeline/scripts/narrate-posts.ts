@@ -10,13 +10,16 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import Anthropic from '@anthropic-ai/sdk'
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
+import { z } from 'zod'
 import { PostParser } from '../../src/posts/catalog/post-parser'
 import type { Post } from '../../src/posts/types'
 import { NARRATION_CONFIG } from './constants'
 
 const ids = new Set(process.argv.slice(2))
-const { reactions } = NARRATION_CONFIG
+const { model, effort, groupChars, reactions, review, reactingSections } = NARRATION_CONFIG
 const rules = readFileSync(NARRATION_CONFIG.rulesPath, 'utf8')
+const reviewRules = readFileSync(NARRATION_CONFIG.review.rulesPath, 'utf8')
 // The page's own parser, so older documents' shapes read the same here as on the page.
 const posts = new PostParser().parseAll({ raw: JSON.parse(readFileSync(NARRATION_CONFIG.postsPath, 'utf8')), audio: {} })
 const narrations: Record<string, { hash: string; script: string }> = existsSync(NARRATION_CONFIG.outPath)
@@ -29,6 +32,8 @@ if (unknown.length > 0) throw new Error(`Unknown post ids: ${unknown.join(', ')}
 // Headings, names and table cells carry no full stop on the page; the voice needs one to pause after them.
 const sentence = (text: string) => (/[.?!]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`)
 
+const ordinal = (i: number) => NARRATION_CONFIG.ordinals[i] ?? `number ${i + 1}`
+
 /**
  * The article page as paragraphs: the header, then one per section under its heading, in the order
  * src/routes/posts.$postId.tsx shows them. Empty sections drop out, as they do on the page.
@@ -38,19 +43,24 @@ const pageText = ({ title, why, summary, deep, brief }: Post) => {
     ? [
         ['Context', deep.context],
         ['Architecture', deep.architecture],
-        ['Mechanisms', deep.mechanisms.flatMap((m, i) => [`Mechanism ${i + 1}, ${m.name}`, ...m.detail])],
+        // The page labels these M1 and D1 in a table; a speaker says "the first one".
+        ['Mechanisms', deep.mechanisms.flatMap((m, i) => [`The ${ordinal(i)} one is ${m.name}`, ...m.detail])],
         [
           'Design decisions',
           deep.decisions.flatMap((d, i) => [
-            `Decision ${i + 1}, ${d.choice}`,
-            ...(d.rejected ? [`Instead of ${d.rejected}`] : []),
+            // Choices are noun phrases or verb phrases; "rather than" reads right with either.
+            `The ${ordinal(i)} decision, ${d.choice.replace(/\.$/, '')}${d.rejected ? `, rather than ${d.rejected.replace(/\.$/, '')}` : ''}`,
             d.why,
           ]),
         ],
         ['Key numbers', deep.numbers],
         ['Failures and limits', deep.failures],
         ['Lessons you can use', deep.lessons],
-        ['Glossary', deep.glossary.flatMap((g) => [g.term, g.meaning])],
+        // Most meanings already name their term, and saying the bare term first sounds like reading a table.
+        [
+          'Glossary',
+          deep.glossary.flatMap((g) => (g.meaning.toLowerCase().includes(g.term.toLowerCase()) ? [g.meaning] : [g.term, g.meaning])),
+        ],
       ]
     : brief?.approach.length
       ? [
@@ -72,10 +82,13 @@ const queue = posts
   .filter((post) => (ids.size === 0 ? post.score >= NARRATION_CONFIG.minScore : ids.has(post.id)))
   .map((post) => {
     const input = pageText(post)
+    // Haiku kept rephrasing titles, so the code speaks the title itself and Haiku only gets the why after it.
+    const title = sentence(post.title.replace(/\s*[—–]\s*/g, ', '))
+    const why = post.why ? sentence(post.why) : ''
     const hash = createHash('sha256')
-      .update(JSON.stringify({ rules, model: NARRATION_CONFIG.model, effort: NARRATION_CONFIG.effort, reactions, input }))
+      .update(JSON.stringify({ rules, reviewRules, model, effort, groupChars, reactions, reactingSections, review, title, input }))
       .digest('hex')
-    return { id: post.id, input, hash }
+    return { id: post.id, title, why, input, hash }
   })
   .filter((job) => narrations[job.id]?.hash !== job.hash)
 
@@ -84,22 +97,8 @@ const total = queue.length
 const failures: string[] = []
 let done = 0
 
-/** One paragraph in the narrator's voice, or an error when Claude's version fails a check. */
-const rewrite = async ({ paragraph, reaction }: { paragraph: string; reaction: string }) => {
-  const response = await client.messages.create({
-    model: NARRATION_CONFIG.model,
-    max_tokens: NARRATION_CONFIG.maxTokens,
-    thinking: { type: 'disabled' },
-    output_config: { effort: NARRATION_CONFIG.effort },
-    system: rules,
-    messages: [{ role: 'user', content: `<page>\n${paragraph}\n</page>\n<reaction>${reaction}</reaction>` }],
-  })
-  if (response.stop_reason !== 'end_turn') throw new Error(`stopped with ${response.stop_reason}`)
-
-  const script = response.content
-    .flatMap((block) => (block.type === 'text' ? [block.text] : []))
-    .join('')
-    .trim()
+/** What is wrong with a voiced paragraph, or null when it passes every check against its page text. */
+const problemIn = ({ script, paragraph }: { script: string; paragraph: string }) => {
   // Every page word must appear in the script in order, apart from a few small words speech moves around.
   const spoken = words(script)
   const missing = words(paragraph).reduce(
@@ -110,8 +109,9 @@ const rewrite = async ({ paragraph, reaction }: { paragraph: string; reaction: s
     { at: 0, lost: [] as string[] },
   ).lost
   const { max, words: loose } = NARRATION_CONFIG.looseWords
-  const lost = missing.filter((word) => !(loose as readonly string[]).includes(word))
-  if (lost.length > 0 || missing.length > max) throw new Error(`dropped page words: ${missing.slice(0, 8).join(', ')}`)
+  if (missing.some((word) => !(loose as readonly string[]).includes(word)) || missing.length > max) {
+    return `dropped page words: ${missing.slice(0, 8).join(', ')}`
+  }
   // Real stumbles repeat one or two words. A longer repeat echoes a finished phrase, unless the page itself has it.
   const page = words(paragraph).join(' ')
   const echoes = spoken.flatMap((_, i) =>
@@ -121,26 +121,112 @@ const rewrite = async ({ paragraph, reaction }: { paragraph: string; reaction: s
       return echoed && !page.includes(`${chunk} ${chunk}`) ? [chunk] : []
     }),
   )
-  if (echoes.length > 0) throw new Error(`echoed phrases: ${echoes.slice(0, 4).join(' | ')}`)
+  if (echoes.length > 0) return `echoed phrases: ${echoes.slice(0, 4).join(' | ')}`
+  // The voice would read out anything but its three tags, and stumbles on quotation marks.
+  if (/[<>"“”]|\[(?!(?:chuckle|pause|thinking)\])/.test(script)) return 'markup the voice would read out'
+  return null
+}
+
+/** One stretch of page text in the narrator's voice, from Haiku, or an error when it fails a check. */
+const rewrite = async ({ paragraph, reaction }: { paragraph: string; reaction: string }) => {
+  const response = await client.messages.create({
+    model,
+    max_tokens: NARRATION_CONFIG.maxTokens,
+    thinking: { type: 'disabled' },
+    output_config: { effort },
+    system: rules,
+    messages: [{ role: 'user', content: `<page>\n${paragraph}\n</page>\nReaction line: ${reaction}` }],
+  })
+  if (response.stop_reason !== 'end_turn') throw new Error(`stopped with ${response.stop_reason}`)
+  const script = response.content
+    .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+    .join('')
+    .trim()
+  const problem = problemIn({ script, paragraph })
+  if (problem) throw new Error(problem)
   return script
 }
 
-// Small requests keep one slip from costing a whole page. A paragraph that keeps failing is read as the page has it.
-const voice = (
-  { paragraph, reaction }: { paragraph: string; reaction: string },
-  left: number = NARRATION_CONFIG.attempts,
-): Promise<string | null> =>
-  rewrite({ paragraph, reaction }).catch(() => (left > 1 ? voice({ paragraph, reaction }, left - 1) : null))
+// Small requests keep one slip from costing a whole paragraph. A group that keeps failing is read as the page has it.
+const voice = ({ paragraph, reaction }: { paragraph: string; reaction: string }, left: number = NARRATION_CONFIG.attempts): Promise<string | null> =>
+  rewrite({ paragraph, reaction }).catch((error) => {
+    if (left > 1) return voice({ paragraph, reaction }, left - 1)
+    console.log(`  read plain: "${paragraph.slice(0, 50)}…", ${error instanceof Error ? error.message : error}`)
+    return null
+  })
 
-const narrate = async ({ id, input, hash }: (typeof queue)[number]) => {
-  const paragraphs = input.split('\n\n')
-  // Each post starts at a different point in the pool, taken from its id, so posts don't all open alike.
+/** A paragraph cut at sentence ends into groups of about groupChars, the size Haiku rewrites reliably. */
+const groupsOf = (paragraph: string) =>
+  paragraph
+    .split(/(?<=[.?!])\s+(?=[A-Z0-9])/)
+    .reduce<string[]>((groups, line) => {
+      const last = groups.at(-1)
+      return last !== undefined && last.length + line.length < groupChars
+        ? [...groups.slice(0, -1), `${last} ${line}`]
+        : [...groups, line]
+    }, [])
+
+/** One page paragraph in the narrator's voice, its groups written in parallel. */
+const voiceParagraph = async ({ paragraph, reaction }: { paragraph: string; reaction: string }) => {
+  const groups = groupsOf(paragraph)
+  // Only a paragraph's last group gets the reaction, so a paragraph reacts at most once.
+  const voiced = await Promise.all(
+    groups.map((group, g) => voice({ paragraph: group, reaction: g === groups.length - 1 ? reaction : 'none' })),
+  )
+  return { text: voiced.map((text, g) => text ?? groups[g]).join(' '), unvoiced: voiced.includes(null) }
+}
+
+const Review = z.object({
+  problems: z.array(z.object({ paragraph: z.number().int(), issue: z.string(), fixed: z.string() })),
+})
+
+const numbered = (paragraphs: string[]) => paragraphs.map((text, i) => `${i + 1}. ${text}`).join('\n\n')
+
+/** Opus's verdict on each script paragraph it flags, with its own fixed version, keyed by paragraph index. */
+const reviewScript = async ({ page, script, unvoiced }: { page: string[]; script: string[]; unvoiced: number[] }) => {
+  const response = await client.messages.parse({
+    model: review.model,
+    max_tokens: NARRATION_CONFIG.maxTokens,
+    output_config: { effort: review.effort, format: zodOutputFormat(Review) },
+    system: reviewRules,
+    messages: [
+      {
+        role: 'user',
+        content: `<page>\n${numbered(page)}\n</page>\n<script>\n${numbered(script)}\n</script>\nUnvoiced: ${unvoiced.map((i) => i + 1).join(', ') || 'none'}`,
+      },
+    ],
+  })
+  if (!response.parsed_output) throw new Error(`review stopped with ${response.stop_reason}`)
+  return new Map(response.parsed_output.problems.map(({ paragraph, issue, fixed }) => [paragraph - 1, { issue, fixed }]))
+}
+
+const narrate = async ({ id, title, why, input, hash }: (typeof queue)[number]) => {
+  // The first paragraph Haiku and the reviewer see is the why alone; the spoken title goes in front of it at the end.
+  const page = [why || title, ...input.split('\n\n').slice(1)]
+  // Each post starts at a different point in the reaction pool, taken from its id, so posts don't all open alike.
   const offset = parseInt(createHash('sha256').update(id).digest('hex').slice(0, 8), 16)
-  const voiced = await Promise.all(paragraphs.map((paragraph, i) =>
-      voice({ paragraph, reaction: reactions[(offset + i) % reactions.length] }),
-    ),)
-  const script = voiced.map((text, i) => text ?? paragraphs[i]).join('\n\n')
-  const plain = voiced.filter((text) => text === null).length
+  const reactionFor = (i: number) =>
+    i === 0 || reactingSections.some((heading) => page[i].startsWith(`${heading}.`))
+      ? reactions[(offset + i) % reactions.length]
+      : 'none'
+
+  const drafts = await Promise.all(page.map((paragraph, i) => voiceParagraph({ paragraph, reaction: reactionFor(i) })))
+  // Opus reads the whole draft against the page, fixes what it flags and voices the stretches Haiku couldn't. A fix
+  // that fails the same checks as Haiku's drafts leaves that paragraph as the page has it.
+  const flagged = await reviewScript({
+    page,
+    script: drafts.map((draft) => draft.text),
+    unvoiced: drafts.flatMap((draft, i) => (draft.unvoiced ? [i] : [])),
+  })
+  const reviewed = drafts.map((draft, i) => {
+    const flag = flagged.get(i)
+    if (!flag) return draft.text
+    const problem = problemIn({ script: flag.fixed, paragraph: page[i] })
+    console.log(`  ${id} paragraph ${i + 1}: ${flag.issue}${problem ? ` Fix rejected, ${problem}; read plain.` : ''}`)
+    return problem ? page[i] : flag.fixed
+  })
+  const script = reviewed.map((text, i) => (i === 0 && why ? `So, this one is ${title} ${text}` : text)).join('\n\n')
+  const plain = reviewed.filter((text, i) => text === page[i]).length
 
   narrations[id] = { hash, script }
   // Written after every post so an interrupted run keeps what it finished. Sorted keys keep diffs small.

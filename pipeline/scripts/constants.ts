@@ -7,6 +7,15 @@ export const NARRATION_CONFIG = {
   maxRetries: 4,
   // Tries per paragraph when the script check rejects Claude's output, before the paragraph is read plain.
   attempts: 8,
+  // Long paragraphs go to Haiku in sentence groups of about this many characters; one slip in a long request
+  // otherwise threw away the whole paragraph.
+  groupChars: 600,
+  // Opus reads each Haiku script against its page and writes its own fix for every paragraph it flags.
+  review: { model: 'claude-opus-5-5', effort: 'low', rulesPath: 'pipeline/narration-review.md' },
+  // Sections where the narrator may react; the header is index 0 and always may. Context, numbers, failures and
+  // the glossary describe problems or facts, where a reaction reads as approving of them.
+  reactingSections: ['Architecture', 'Mechanisms', 'Design decisions', 'Lessons you can use', 'What they built'],
+  ordinals: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'],
   // Speech reorders small words ("It then forwards" becomes "And then it forwards"). Up to this many of these
   // words may go missing from a paragraph; every other page word must survive in order.
   looseWords: {
@@ -48,6 +57,11 @@ export const SPEECH_CONFIG = {
     // Long scripts: the largest chunks and the stable latency mode give the steadiest delivery.
     chunkLength: 300,
     latency: 'normal',
+    // Fish's defaults are 0.7. Slightly higher sampling gives the delivery more variation, and a slightly slower
+    // pace suits an unhurried interview.
+    temperature: 0.8,
+    topP: 0.8,
+    speed: 0.95,
     // Fish S2 reads a square-bracket tag at the start of a line as a direction for that line, so every paragraph
     // opens with this one to get an interview delivery instead of a read one.
     styleTag: '[relaxed and conversational, speaking his mind off the cuff in an interview]',
