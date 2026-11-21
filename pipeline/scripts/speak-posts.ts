@@ -41,11 +41,15 @@ const failures: string[] = []
 let done = 0
 
 const speak = async ({ id, script, file }: (typeof queue)[number]) => {
-  const { model, voiceId, chunkLength, latency, mp3Bitrate, seam, roomTone } = SPEECH_CONFIG.render
+  const { model, voiceId, chunkLength, latency, styleTag, mp3Bitrate, seam, roomTone } = SPEECH_CONFIG.render
+  const text = script
+    .split('\n\n')
+    .map((paragraph) => `${styleTag} ${paragraph}`)
+    .join('\n\n')
   const response = await fetch(SPEECH_CONFIG.endpoint, {
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json', model },
-    body: JSON.stringify({ text: script, reference_id: voiceId, format: 'wav', chunk_length: chunkLength, latency }),
+    body: JSON.stringify({ text, reference_id: voiceId, format: 'wav', chunk_length: chunkLength, latency }),
   })
   if (!response.ok) throw new Error(`${response.status} ${await response.text()}`)
 

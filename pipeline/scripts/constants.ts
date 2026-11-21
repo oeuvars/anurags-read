@@ -1,12 +1,33 @@
 export const NARRATION_CONFIG = {
-  model: 'claude-opus-5-5',
-  // Adding speech habits to fixed text needs little reasoning, and Opus 5.5 can't turn thinking off.
+  // Inserting speech habits into fixed text needs no reasoning; Haiku 5.5 does it for about 1/40 of Opus's price.
+  model: 'claude-haiku-5-5',
   effort: 'low',
   maxTokens: 16000,
-  concurrency: 4,
+  concurrency: 8,
   maxRetries: 4,
-  // Tries per post when the script check rejects Claude's output.
-  attempts: 3,
+  // Tries per paragraph when the script check rejects Claude's output, before the paragraph is read plain.
+  attempts: 8,
+  // Speech reorders small words ("It then forwards" becomes "And then it forwards"). Up to this many of these
+  // words may go missing from a paragraph; every other page word must survive in order.
+  looseWords: {
+    max: 3,
+    words: ['a', 'an', 'the', 'and', 'then', 'so', 'it', 'its', 'is', 'was', 'with', 'also', 'that', 'this', 'to', 'of', 'in', 'on', 'for', 'as', 'has', 'have', 'they', 'which', 'but'],
+  },
+  // Paragraphs are written one at a time, so the code hands each one a different reaction to keep them from repeating.
+  reactions: [
+    'I like that.',
+    "That's smart.",
+    'Which makes sense.',
+    "That's, that's the right call.",
+    'Pretty clever, you know?',
+    "And that's the part I like.",
+    "That's a good one.",
+    'Which, you know, I respect.',
+    "That's the way to do it.",
+    'Smart, really smart.',
+    "It's simple, and it works.",
+    "That's, uh, that's nice.",
+  ],
   postsPath: 'data/posts.json',
   outPath: 'data/narrations.json',
   rulesPath: 'pipeline/narration-rules.md',
@@ -27,14 +48,17 @@ export const SPEECH_CONFIG = {
     // Long scripts: the largest chunks and the stable latency mode give the steadiest delivery.
     chunkLength: 300,
     latency: 'normal',
+    // Fish S2 reads a square-bracket tag at the start of a line as a direction for that line, so every paragraph
+    // opens with this one to get an interview delivery instead of a read one.
+    styleTag: '[relaxed and conversational, speaking his mind off the cuff in an interview]',
     mp3Bitrate: 64,
     // Fish joins its chunks with stretches of pure digital silence that sound like the audio cut out. Spans at least
     // this quiet and this long are shortened to keepSeconds, because a seam often holds the whole pause between
     // two sentences and cutting it out runs them together.
     seam: { noiseDb: -90, minSeconds: 0.1, keepSeconds: 0.3 },
     // Pink noise this loud (peak amplitude, 0 to 1) under the whole track, so kept seams sound like a quiet room
-    // instead of dead air. 0.006 is about -58 dB RMS, the level of the voice's own pauses.
-    roomTone: 0.006,
+    // instead of dead air. 0.003 is about -64 dB RMS, just under the voice's own pauses.
+    roomTone: 0.003,
   },
 } as const
 

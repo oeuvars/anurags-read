@@ -1,7 +1,7 @@
 /**
  * Turn each post's article page into a narration script: the page text word for word, in page order, with the
- * narrator's speech habits from pipeline/narration-rules.md added by Claude. Every page word must survive in
- * order, or the post fails and is retried on the next run.
+ * narrator's speech habits from pipeline/narration-rules.md added by Claude, one paragraph per request. Every page
+ * word must survive in order; a paragraph whose rewrite keeps failing that check is read as the page has it.
  *
  * Covers posts scoring at least NARRATION_CONFIG.minScore, or the post ids given. A post is narrated again only
  * when its page text, the rules or the model settings change. Needs ANTHROPIC_API_KEY or an `ant auth login` profile.
@@ -15,6 +15,7 @@ import type { Post } from '../../src/posts/types'
 import { NARRATION_CONFIG } from './constants'
 
 const ids = new Set(process.argv.slice(2))
+const { reactions } = NARRATION_CONFIG
 const rules = readFileSync(NARRATION_CONFIG.rulesPath, 'utf8')
 // The page's own parser, so older documents' shapes read the same here as on the page.
 const posts = new PostParser().parseAll({ raw: JSON.parse(readFileSync(NARRATION_CONFIG.postsPath, 'utf8')), audio: {} })
@@ -72,7 +73,7 @@ const queue = posts
   .map((post) => {
     const input = pageText(post)
     const hash = createHash('sha256')
-      .update(JSON.stringify({ rules, model: NARRATION_CONFIG.model, effort: NARRATION_CONFIG.effort, input }))
+      .update(JSON.stringify({ rules, model: NARRATION_CONFIG.model, effort: NARRATION_CONFIG.effort, reactions, input }))
       .digest('hex')
     return { id: post.id, input, hash }
   })
@@ -83,16 +84,15 @@ const total = queue.length
 const failures: string[] = []
 let done = 0
 
-const narrate = async ({ id, input, hash }: (typeof queue)[number]) => {
-  const response = await client.beta.messages.create({
+/** One paragraph in the narrator's voice, or an error when Claude's version fails a check. */
+const rewrite = async ({ paragraph, reaction }: { paragraph: string; reaction: string }) => {
+  const response = await client.messages.create({
     model: NARRATION_CONFIG.model,
     max_tokens: NARRATION_CONFIG.maxTokens,
-    betas: ['server-side-fallback-2026-07-01'],
-    // When a safety classifier declines, the API reruns the request on a fallback model it picks.
-    fallbacks: 'default',
+    thinking: { type: 'disabled' },
     output_config: { effort: NARRATION_CONFIG.effort },
     system: rules,
-    messages: [{ role: 'user', content: input }],
+    messages: [{ role: 'user', content: `<page>\n${paragraph}\n</page>\n<reaction>${reaction}</reaction>` }],
   })
   if (response.stop_reason !== 'end_turn') throw new Error(`stopped with ${response.stop_reason}`)
 
@@ -100,18 +100,20 @@ const narrate = async ({ id, input, hash }: (typeof queue)[number]) => {
     .flatMap((block) => (block.type === 'text' ? [block.text] : []))
     .join('')
     .trim()
-  // Every page word must appear in the script in order; the model may only add words around them.
+  // Every page word must appear in the script in order, apart from a few small words speech moves around.
   const spoken = words(script)
-  const missing = words(input).reduce(
+  const missing = words(paragraph).reduce(
     ({ at, lost }, word) => {
       const found = spoken.indexOf(word, at)
       return found === -1 ? { at, lost: [...lost, word] } : { at: found + 1, lost }
     },
     { at: 0, lost: [] as string[] },
   ).lost
-  if (missing.length > 0) throw new Error(`dropped page words: ${missing.slice(0, 8).join(', ')}`)
+  const { max, words: loose } = NARRATION_CONFIG.looseWords
+  const lost = missing.filter((word) => !(loose as readonly string[]).includes(word))
+  if (lost.length > 0 || missing.length > max) throw new Error(`dropped page words: ${missing.slice(0, 8).join(', ')}`)
   // Real stumbles repeat one or two words. A longer repeat echoes a finished phrase, unless the page itself has it.
-  const page = words(input).join(' ')
+  const page = words(paragraph).join(' ')
   const echoes = spoken.flatMap((_, i) =>
     [3, 4, 5, 6, 7, 8].flatMap((n) => {
       const chunk = spoken.slice(i, i + n).join(' ')
@@ -120,24 +122,38 @@ const narrate = async ({ id, input, hash }: (typeof queue)[number]) => {
     }),
   )
   if (echoes.length > 0) throw new Error(`echoed phrases: ${echoes.slice(0, 4).join(' | ')}`)
+  return script
+}
+
+// Small requests keep one slip from costing a whole page. A paragraph that keeps failing is read as the page has it.
+const voice = (
+  { paragraph, reaction }: { paragraph: string; reaction: string },
+  left: number = NARRATION_CONFIG.attempts,
+): Promise<string | null> =>
+  rewrite({ paragraph, reaction }).catch(() => (left > 1 ? voice({ paragraph, reaction }, left - 1) : null))
+
+const narrate = async ({ id, input, hash }: (typeof queue)[number]) => {
+  const paragraphs = input.split('\n\n')
+  // Each post starts at a different point in the pool, taken from its id, so posts don't all open alike.
+  const offset = parseInt(createHash('sha256').update(id).digest('hex').slice(0, 8), 16)
+  const voiced = await Promise.all(paragraphs.map((paragraph, i) =>
+      voice({ paragraph, reaction: reactions[(offset + i) % reactions.length] }),
+    ),)
+  const script = voiced.map((text, i) => text ?? paragraphs[i]).join('\n\n')
+  const plain = voiced.filter((text) => text === null).length
 
   narrations[id] = { hash, script }
   // Written after every post so an interrupted run keeps what it finished. Sorted keys keep diffs small.
   const sorted = Object.entries(narrations).toSorted(([a], [b]) => a.localeCompare(b))
   writeFileSync(NARRATION_CONFIG.outPath, JSON.stringify(Object.fromEntries(sorted), null, 1))
   done += 1
-  console.log(`${done}/${total}`, id, spoken.length - words(input).length, 'words added')
+  console.log(`${done}/${total}`, id, words(script).length - words(input).length, 'words added', plain, 'paragraphs plain')
 }
 
 const work = async (): Promise<void> => {
   const job = queue.shift()
   if (!job) return
-  // A rejected script is usually fine on a second try, so each post gets a few attempts before it counts as failed.
-  const attempt = (left: number): Promise<unknown> =>
-    narrate(job).catch((error) =>
-      left > 1 ? attempt(left - 1) : failures.push(`${job.id}: ${error instanceof Error ? error.message : error}`),
-    )
-  await attempt(NARRATION_CONFIG.attempts)
+  await narrate(job).catch((error) => failures.push(`${job.id}: ${error instanceof Error ? error.message : error}`))
   return work()
 }
 
