@@ -8,7 +8,8 @@
     "speak": "bun scripts/speak-posts.ts",
     "upload-audio": "bun scripts/upload-audio.ts",
     "audio": "bun run narrate; bun run speak; bun run upload-audio",
-    "typecheck": "tsc --noEmit"
+    "lint": "oxlint --config ../../.oxlintrc.json --deny-warnings",
+    "typecheck": "tsgo --checkers 1"
   },
   "dependencies": {
     "@anurags-read/core": "workspace:*",
@@ -16,7 +17,6 @@
   },
   "devDependencies": {
     "@types/bun": "1.3.3",
-    "cf": "^1.0.0-rc.2",
-    "typescript": "^6.0.2"
+    "cf": "^1.0.0-rc.2"
   }
 }

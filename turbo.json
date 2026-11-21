@@ -1,0 +1,24 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    // No package defines a transit script. It only chains workspace dependency hashes, so a change in packages/core
+    // reruns the checks of the apps that compile its source, while every typecheck still runs in parallel.
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
+    "typecheck": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"],
+      "outputs": []
+    },
+    "lint": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.oxlintrc.json"],
+      "outputs": []
+    },
+    // Reads data/*.json from the repo root and deploys from its output, so it always runs.
+    "build": {
+      "dependsOn": ["typecheck"],
+      "cache": false
+    }
+  }
+}

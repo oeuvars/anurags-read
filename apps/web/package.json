@@ -7,7 +7,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "cf deploy",
-    "typecheck": "tsc --noEmit"
+    "lint": "oxlint --config ../../.oxlintrc.json --deny-warnings",
+    "typecheck": "tsgo --checkers 1"
   },
   "dependencies": {
     "@anurags-read/core": "workspace:*",
@@ -27,7 +28,6 @@
     "@cloudflare/vite-plugin": "2.0.0-rc.2",
     "@tanstack/devtools-vite": "0.8.7",
     "cf": "^1.0.0-rc.2",
-    "typescript": "^6.0.2",
     "vite": "^8.0.0",
     "vite-plugin-solid": "^2.11.12"
   }

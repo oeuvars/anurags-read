@@ -16,3 +16,4 @@ __unconfig*
 data/audio
 apps/pipeline/music/
 !.env.example
+.turbo

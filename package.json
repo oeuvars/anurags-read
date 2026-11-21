@@ -6,11 +6,11 @@
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
     "dev": "bun run --cwd apps/web dev",
-    "build": "bun run --cwd apps/web build",
+    "build": "turbo run build --filter=@anurags-read/web",
     "preview": "bun run --cwd apps/web preview",
     "deploy": "bun run --cwd apps/web deploy",
-    "lint": "oxlint --deny-warnings",
-    "typecheck": "bun run --cwd packages/core typecheck && bun run --cwd apps/web typecheck && bun run --cwd apps/pipeline typecheck",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
     "sync-posts": "bun run --cwd apps/pipeline sync-posts",
     "narrate": "bun run --cwd apps/pipeline narrate",
     "speak": "bun run --cwd apps/pipeline speak",
@@ -18,7 +18,9 @@
     "audio": "bun run --cwd apps/pipeline audio"
   },
   "devDependencies": {
+    "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "oxlint": "^1.94.0",
+    "turbo": "2.11.13",
     "typescript": "^6.0.2"
   }
 }

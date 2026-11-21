@@ -8,9 +8,7 @@
     "./types": "./src/types.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
-  },
-  "devDependencies": {
-    "typescript": "^6.0.2"
+    "lint": "oxlint --config ../../.oxlintrc.json --deny-warnings",
+    "typecheck": "tsgo --checkers 1"
   }
 }

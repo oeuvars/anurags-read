@@ -14,6 +14,12 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: bun run lint
-      - run: bun run typecheck
-      - run: bun run build
+      # Turbo's local cache. Each run saves under its own commit and restores the newest earlier one, so lint and
+      # typecheck replay for every workspace the push left unchanged.
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ github.sha }}
+          restore-keys: turbo-
+      # One invocation: every workspace's lint and typecheck run in parallel, and build starts once web's typecheck passes.
+      - run: bun turbo run lint typecheck build

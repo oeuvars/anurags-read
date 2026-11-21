@@ -5,13 +5,14 @@ A reading list of engineering blog posts, scored 0 to 10, with a deep breakdown 
 ```bash
 bun install
 bun run dev
-bun run lint        # oxlint, config in .oxlintrc.json
-bun run typecheck   # tsc in each workspace, one at a time
+bun run lint        # oxlint in each workspace, config in .oxlintrc.json
+bun run typecheck   # tsgo in each workspace
+bun run build       # typechecks web, then builds it
 ```
 
 ## Layout
 
-A Bun workspace. Root scripts forward to the workspace that owns them.
+A Bun workspace. Root scripts forward to the workspace that owns them; lint, typecheck and build run through Turbo (`turbo.json`), which runs workspaces in parallel and replays unchanged ones from `.turbo/cache`.
 
 ```
 apps/web/                            The site: TanStack Start on a Cloudflare Worker
