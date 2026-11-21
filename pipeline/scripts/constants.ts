@@ -58,14 +58,13 @@ export const SPEECH_CONFIG = {
     // Long scripts: the largest chunks and the stable latency mode give the steadiest delivery.
     chunkLength: 300,
     latency: 'normal',
-    // Fish's defaults are 0.7. Slightly higher sampling gives the delivery more variation, and a slightly slower
-    // pace suits an unhurried interview.
-    temperature: 0.8,
-    topP: 0.8,
-    speed: 0.95,
+    // Fish's defaults. Sampling at 0.8 with speed 0.95 made the voice sound hesitant and low on confidence.
+    temperature: 0.7,
+    topP: 0.7,
+    speed: 1,
     // Fish S2 reads a square-bracket tag at the start of a line as a direction for that line, so every paragraph
     // opens with this one to get an interview delivery instead of a read one.
-    styleTag: '[relaxed and conversational, speaking his mind off the cuff in an interview]',
+    styleTag: '[confident and relaxed, speaking his mind in a sit-down interview, sure of every point]',
     mp3Bitrate: 64,
     // Fish joins its chunks with stretches of pure digital silence that sound like the audio cut out. Spans at least
     // this quiet and this long are shortened to keepSeconds, because a seam often holds the whole pause between
