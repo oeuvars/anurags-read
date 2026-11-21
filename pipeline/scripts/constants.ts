@@ -9,3 +9,10 @@ export const NARRATION_CONFIG = {
   outPath: 'data/narrations.json',
   rulesPath: 'pipeline/narration-rules.md',
 } as const
+
+export const AUDIO_CONFIG = {
+  bucket: 'anurags-read-audio',
+  dir: 'data/audio',
+  // Maps each post id to its object key in the bucket, so the site can find a post's audio.
+  manifestPath: 'data/audio.json',
+} as const

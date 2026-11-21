@@ -9,7 +9,9 @@
     "deploy": "cf deploy",
     "lint": "oxlint --deny-warnings",
     "export-posts": "bun pipeline/scripts/export-posts.ts",
-    "narrate": "bun pipeline/scripts/narrate-posts.ts"
+    "narrate": "bun pipeline/scripts/narrate-posts.ts",
+    "speak": "uv run pipeline/scripts/speak-posts.py",
+    "upload-audio": "bun pipeline/scripts/upload-audio.ts"
   },
   "dependencies": {
     "@kobalte/core": "0.13.11",
