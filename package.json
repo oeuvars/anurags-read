@@ -11,7 +11,7 @@
     "deploy": "bun run --cwd apps/web deploy",
     "lint": "oxlint --deny-warnings",
     "typecheck": "bun run --cwd packages/core typecheck && bun run --cwd apps/web typecheck && bun run --cwd apps/pipeline typecheck",
-    "export-posts": "bun run --cwd apps/pipeline export-posts",
+    "sync-posts": "bun run --cwd apps/pipeline sync-posts",
     "narrate": "bun run --cwd apps/pipeline narrate",
     "speak": "bun run --cwd apps/pipeline speak",
     "upload-audio": "bun run --cwd apps/pipeline upload-audio",

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "export-posts": "bun scripts/export-posts.ts",
+    "sync-posts": "bun scripts/sync-posts.ts",
     "narrate": "bun scripts/narrate-posts.ts",
     "speak": "bun scripts/speak-posts.ts",
     "upload-audio": "bun scripts/upload-audio.ts",

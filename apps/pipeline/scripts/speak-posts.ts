@@ -6,10 +6,10 @@
  * Usage: bun run speak [post id ...]
  */
 import { createHash } from 'node:crypto'
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { $ } from 'bun'
-import { NARRATION_CONFIG, SPEECH_CONFIG, fromApps } from './constants'
+import { AUDIO_CONFIG, NARRATION_CONFIG, SPEECH_CONFIG, fromApps } from './constants'
 
 const apiKey = process.env.FISH_API_KEY
 if (!apiKey) throw new Error('Set FISH_API_KEY')
@@ -24,6 +24,10 @@ if (unknown.length > 0) throw new Error(`No narration for: ${unknown.join(', ')}
 
 mkdirSync(SPEECH_CONFIG.outDir, { recursive: true })
 const rendered = new Set(readdirSync(SPEECH_CONFIG.outDir))
+// Renders stay out of git, so a fresh checkout has none on disk; the manifest says which are already uploaded.
+const uploaded: Record<string, string> = existsSync(AUDIO_CONFIG.manifestPath)
+  ? JSON.parse(readFileSync(AUDIO_CONFIG.manifestPath, 'utf8'))
+  : {}
 
 const queue = Object.entries(narrations)
   .filter(([id]) => ids.size === 0 || ids.has(id))
@@ -34,7 +38,7 @@ const queue = Object.entries(narrations)
       .slice(0, 12)
     return { id, script, file: `${id}.${hash}.mp3` }
   })
-  .filter((job) => !rendered.has(job.file))
+  .filter((job) => !rendered.has(job.file) && uploaded[job.id] !== job.file)
 
 const total = queue.length
 const failures: string[] = []
@@ -109,6 +113,11 @@ const work = async (): Promise<void> => {
 }
 
 console.log(total, 'posts to speak')
+const musicPath = fromApps(SPEECH_CONFIG.render.music.path)
+if (total > 0 && !existsSync(musicPath)) {
+  mkdirSync(dirname(musicPath), { recursive: true })
+  await $`bunx cf r2 objects get ${basename(musicPath)} --bucket-name ${SPEECH_CONFIG.musicBucket} --quiet > ${musicPath}`
+}
 await Promise.all(Array.from({ length: SPEECH_CONFIG.concurrency }, work))
 
 if (failures.length > 0) {

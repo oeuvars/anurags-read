@@ -15,7 +15,7 @@ A Bun workspace. Root scripts forward to the workspace that owns them.
 
 ```
 apps/web/                            The site: TanStack Start on a Cloudflare Worker
-apps/pipeline/                       The daily scoring task, its rubric and breakdown rules, and the export, narrate, speak and upload scripts
+apps/pipeline/                       The daily scoring task, its rubric and breakdown rules, and the sync, narrate, speak and upload scripts
 packages/core/                       The post model both apps share: Post types, verdict bands and PostParser
 data/                                posts.json, narrations.json and audio.json, written by the pipeline and read by the site
 design/logo/                         The logo package and the sources it is built from
@@ -35,10 +35,8 @@ List filters live in the URL (`/?blogs=["Netflix"]&min=8.5&sort=date`; `sort` is
 
 ## Data
 
-The daily task in `apps/pipeline/daily-task-prompt.md` still writes posts to the artifact database at https://claude.ai/artifact/MFvqd3gxfkeujswPEkvtXe. That database is only reachable from inside claude.ai, so this app reads a copy. A local scheduled task refreshes the copy every day at 10:00 IST and commits it, following `apps/pipeline/sync-posts-prompt.md`. To refresh it by hand, export the `posts` collection from a Claude session with ArtifactData (`list`, `query.limit` 1000, `out_dir`, paging with `query.cursor`), then run:
+The daily task in `apps/pipeline/daily-task-prompt.md` writes scored posts to the artifact database at https://claude.ai/artifact/MFvqd3gxfkeujswPEkvtXe at 06:33 IST. Only a Claude session can read that database, so the site reads a copy in `data/`. The `Sync` GitHub Actions workflow (`.github/workflows/sync.yml`) runs at 10:00 IST: `bun run sync-posts` copies the posts, `bun run audio` narrates and voices new posts scoring 5.0 or more, and the job commits `data/`, pushes and deploys. Run it by hand from the Actions tab, or locally with the same commands.
 
-```bash
-bun run export-posts <out_dir>/posts
-```
+The workflow needs these repository secrets: `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, so Claude runs on the subscription), `FISH_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The backing track stays out of git under its license; CI downloads it from the `anurags-read-pipeline` R2 bucket.
 
 The post schema is `Post` in `packages/core/src/types.ts`.

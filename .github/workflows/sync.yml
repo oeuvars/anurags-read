@@ -1,0 +1,61 @@
+name: Sync
+
+# Copies the posts the 06:33 IST scoring run wrote, narrates and voices new ones, then commits and deploys.
+on:
+  schedule:
+    - cron: '30 4 * * *' # 10:00 IST
+  workflow_dispatch:
+
+concurrency:
+  group: sync
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      # From `claude setup-token`: runs Claude Code on the subscription.
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FISH_API_KEY: ${{ secrets.FISH_API_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CF_SEND_TELEMETRY: 'false'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: npm install --global @anthropic-ai/claude-code@2.1.330
+      - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install --yes ffmpeg)
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+      - name: Sync posts
+        run: |
+          bun run sync-posts
+          git add data/posts.json
+          git diff --cached --quiet || git commit --message 'chore(data): sync posts from artifact'
+
+      # A post that fails to narrate or render is retried on the next run, so the rest still gets committed.
+      - name: Make audio
+        id: audio
+        continue-on-error: true
+        run: bun run audio
+
+      - name: Commit audio
+        run: |
+          git add data/narrations.json data/audio.json
+          git diff --cached --quiet || git commit --message 'chore(data): narrate and speak new posts'
+
+      - name: Push and deploy
+        run: |
+          if [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ]; then exit 0; fi
+          git push
+          bun run deploy
+
+      - if: steps.audio.outcome == 'failure'
+        run: exit 1

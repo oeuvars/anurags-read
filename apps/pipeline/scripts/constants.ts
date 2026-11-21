@@ -35,8 +35,18 @@ export const NARRATION_CONFIG = {
   minScore: 5,
 } as const
 
+export const SYNC_CONFIG = {
+  // The daily scoring task writes posts to this artifact's database, which only a Claude session can read.
+  artifactUrl: 'https://claude.ai/artifact/MFvqd3gxfkeujswPEkvtXe',
+  // One tool called in a paging loop, so the smallest model does it.
+  model: 'haiku',
+} as const
+
 export const SPEECH_CONFIG = {
   endpoint: 'https://api.fish.audio/v1/tts',
+  // Holds the backing track for machines without it, such as CI. A bucket of its own, since the site serves every key
+  // in the audio bucket and the track's license forbids sharing the file.
+  musicBucket: 'anurags-read-pipeline',
   concurrency: 2,
   outDir: join(ROOT, 'data/audio'),
   // Everything that changes how a render sounds. It goes into each file's hash, so changing it renders every post again.
