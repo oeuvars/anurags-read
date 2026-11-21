@@ -8,6 +8,7 @@ export default defineConfig({
     // TanStack Start keeps per-request state in node:async_hooks.
     compatibilityFlags: ['nodejs_compat'],
     observability: { enabled: true },
+    domains: ['anuragsread.anurag.gg'],
     env: {
       // Narration mp3s, uploaded by pipeline/scripts/upload-audio.ts. Local dev reads the real bucket, since the
       // renders only exist there.

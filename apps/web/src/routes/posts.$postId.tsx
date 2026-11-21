@@ -15,13 +15,25 @@ import { formatDate, formatScore } from '../posts/format'
 import { getPost } from '../posts/server'
 import type { Post } from '@anurags-read/core/types'
 import { BLOCK_ATTRS, READER_CONFIG } from '../reader/constants'
+import { SITE } from '../lib/constants'
 import { reader } from '../reader'
 
 export const Route = createFileRoute('/posts/$postId')({
   loader: ({ params }) => getPost({ data: params.postId }),
-  head: ({ loaderData }) => ({
-    meta: [{ title: loaderData ? `${loaderData.title} | Anurag’s Read` : 'Anurag’s Read' }],
-  }),
+  head: ({ loaderData, params }) => {
+    if (!loaderData) return { meta: [{ title: SITE.name }] }
+    const description = loaderData.summary[0] ?? loaderData.why
+    return {
+      meta: [
+        { title: `${loaderData.title} | ${SITE.name}` },
+        { name: 'description', content: description },
+        { property: 'og:type', content: 'article' },
+        { property: 'og:title', content: loaderData.title },
+        { property: 'og:description', content: description },
+        { property: 'og:url', content: `${SITE.url}/posts/${params.postId}` },
+      ],
+    }
+  },
   notFoundComponent: () => (
     <Stack as="main" align="start" class="mx-auto max-w-340 px-4 pt-16 sm:px-6">
       <Typography as="h1" variant="display" class="leading-none sm:text-[40px]">
