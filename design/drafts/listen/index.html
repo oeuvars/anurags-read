@@ -86,32 +86,33 @@ svg { display: block; fill: currentColor; }
 .listen:hover .disc { background: var(--signal); }
 
 /*
- * The player: a small card floating over the bottom right of the page, about 120px tall. It rises in when opened and
- * stays while you scroll and read. Under 640px it spans the screen, inset by the page gutter.
+ * The player is a bottom drawer: a sheet on the bottom edge with a grab handle, about 140px tall. It slides up when
+ * opened and stays while you read. Drag it down, press Escape or use the close button to dismiss it. There is no
+ * overlay, so the article above stays scrollable and clickable. Phones get the full width; wider screens a 560px
+ * sheet centred on the page.
  */
-.player {
+.drawer {
   position: fixed;
-  right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  left: 16px;
+  inset: auto 0 0;
   z-index: 30;
-  display: grid;
-  gap: 10px;
-  padding: 14px 16px 12px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 8px 16px calc(14px + env(safe-area-inset-bottom));
   border: 1px solid var(--edge);
-  border-radius: 10px;
-  background: color-mix(in oklch, var(--paper) 90%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 12px 32px -12px color-mix(in oklch, var(--ink) 22%, transparent);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--paper);
+  box-shadow: 0 -10px 32px -14px color-mix(in oklch, var(--ink) 22%, transparent);
   font-size: 14px;
-  transform-origin: bottom right;
-  transition: opacity 220ms var(--ease-snap), transform 280ms var(--ease-snap), visibility 0s 280ms;
+  touch-action: none;
+  /* Closed, it sits below the edge far enough that its shadow is hidden too. */
+  transform: translateY(calc(100% + 40px));
+  transition: transform 460ms cubic-bezier(0.32, 0.72, 0, 1);
 }
-.player:not([data-open]) { opacity: 0; transform: translateY(12px) scale(0.98); visibility: hidden; pointer-events: none; }
-.player[data-open] { transition-delay: 0s; }
-@media (min-width: 640px) { .player { left: auto; right: 24px; bottom: 24px; width: 380px; } }
-
+.drawer[data-open] { transform: translateY(var(--drag, 0px)); }
+.drawer[data-dragging] { transition: none; cursor: grabbing; }
+.handle { width: 36px; height: 4px; margin: 0 auto 12px; border-radius: 2px; background: var(--edge); cursor: grab; }
+.d-body { display: grid; gap: 10px; }
 .p-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .p-title { flex: 1; min-width: 0; }
 .p-title > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -164,7 +165,7 @@ svg { display: block; fill: currentColor; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .player, .player:not([data-open]) { transform: none; }
+  .drawer { transition-duration: 0ms; }
 }
 </style>
 </head>
@@ -254,7 +255,9 @@ Anurag’s Read</a>
   </main>
 </div>
 
-<section id="player" class="player" role="region" aria-label="Narration player">
+<section id="player" class="drawer" role="region" aria-label="Narration player" inert>
+  <div class="handle" aria-hidden="true"></div>
+  <div class="d-body">
   <div class="p-top">
     <button class="disc" data-toggle><svg class="i-play" viewBox="0 0 10 10"><path d="M2.5 1l6.5 4-6.5 4z"/></svg><svg class="i-pause" viewBox="0 0 10 10"><path d="M2 1h2.2v8H2zM5.8 1H8v8H5.8z"/></svg></button>
     <div class="p-title"><span style="font-weight:600">Netflix</span><span class="muted">Evolving Netflix's Ads Event Pipeline for Live, Part II</span></div>
@@ -269,6 +272,7 @@ Anurag’s Read</a>
       <button class="tnum" data-skip="15" aria-label="Forward 15 seconds">+15</button>
     </div>
     <span class="muted tnum" data-remaining>−6:22</span>
+  </div>
   </div>
 </section>
 
@@ -298,14 +302,43 @@ const render = () => {
 
 const open = () => {
   player.toggleAttribute('data-open', true)
+  player.inert = false
   audio.play()
 }
-// Closing stops the narration; Listen starts it again from the top.
+// Closing stops the narration; Listen starts it again from the top. Focus returns to Listen, since the closed drawer is
+// inert and would drop it.
 const close = () => {
   player.toggleAttribute('data-open', false)
+  player.inert = true
   audio.pause()
   audio.currentTime = 0
+  if (player.contains(document.activeElement)) document.querySelector('[data-open-player]').focus()
 }
+
+// Dragging the sheet down past a third of its height, or flicking it down, closes it; a shorter drag springs back.
+// Buttons and the seek line keep their own pointer handling.
+let drag
+player.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button, input')) return
+  drag = { y: e.clientY, t: e.timeStamp }
+  player.setPointerCapture(e.pointerId)
+  player.toggleAttribute('data-dragging', true)
+})
+player.addEventListener('pointermove', (e) => {
+  if (drag) player.style.setProperty('--drag', `${Math.max(0, e.clientY - drag.y)}px`)
+})
+const release = (e) => {
+  if (!drag) return
+  const dy = Math.max(0, e.clientY - drag.y)
+  const flick = dy / Math.max(1, e.timeStamp - drag.t) > 0.5
+  drag = undefined
+  player.removeAttribute('data-dragging')
+  player.style.removeProperty('--drag')
+  if (dy > player.offsetHeight / 3 || flick) close()
+  render()
+}
+player.addEventListener('pointerup', release)
+player.addEventListener('pointercancel', release)
 
 // timeupdate fires about four times a second; a frame loop keeps the red line moving smoothly while playing.
 const tick = () => {
