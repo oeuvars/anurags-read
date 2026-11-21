@@ -35,7 +35,7 @@ List filters live in the URL (`/?blogs=["Netflix"]&min=8.5&sort=date`; `sort` is
 
 ## Data
 
-The daily task in `apps/pipeline/daily-task-prompt.md` writes scored posts to the artifact database at https://claude.ai/artifact/MFvqd3gxfkeujswPEkvtXe at 06:33 IST. Only a Claude session can read that database, so the site reads a copy in `data/`. The `Sync` GitHub Actions workflow (`.github/workflows/sync.yml`) runs at 10:00 IST: `bun run sync-posts` copies the posts, `bun run audio` narrates and voices new posts scoring 5.0 or more, and the job commits `data/`, pushes and deploys. Run it by hand from the Actions tab, or locally with the same commands.
+The daily task in `apps/pipeline/daily-task-prompt.md` writes scored posts to the artifact database at https://claude.ai/artifact/MFvqd3gxfkeujswPEkvtXe at 06:33 IST. Only a Claude session can read that database, so the site reads a copy in `data/`. The `Sync` GitHub Actions workflow (`.github/workflows/sync.yml`) runs on Saturdays at 10:00 IST: `bun run sync-posts` copies the posts, `bun run audio` narrates and voices new posts scoring 5.0 or more, and the job commits `data/`, pushes and deploys. Run it by hand from the Actions tab, or locally with the same commands.
 
 The workflow needs these repository secrets: `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, so Claude runs on the subscription), `FISH_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The backing track stays out of git under its license; CI downloads it from the `anurags-read-pipeline` R2 bucket.
 

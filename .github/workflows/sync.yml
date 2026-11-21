@@ -1,9 +1,9 @@
 name: Sync
 
-# Copies the posts the 06:33 IST scoring run wrote, narrates and voices new ones, then commits and deploys.
+# Copies the posts the daily 06:33 IST scoring run wrote, narrates and voices new ones, then commits and deploys.
 on:
   schedule:
-    - cron: '30 4 * * *' # 10:00 IST
+    - cron: '30 4 * * 6' # Saturdays, 10:00 IST
   workflow_dispatch:
 
 concurrency:
@@ -28,7 +28,15 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: npm install --global @anthropic-ai/claude-code@2.1.330
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.14.0
+      # pnpm skips install scripts by default, and Claude Code's links its native binary.
+      - name: Install Claude Code
+        run: |
+          echo "PNPM_HOME=$RUNNER_TEMP/pnpm" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH"
+          PNPM_HOME="$RUNNER_TEMP/pnpm" PATH="$RUNNER_TEMP/pnpm/bin:$PATH" pnpm add --global --allow-build=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.330
       - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install --yes ffmpeg)
       - run: |
           git config user.name 'github-actions[bot]'

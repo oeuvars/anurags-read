@@ -18,7 +18,8 @@ const prompt = `Load the ArtifactData tool with ToolSearch query select:Artifact
 const subscriptionEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== 'ANTHROPIC_API_KEY'))
 const reply = await $`claude -p --model ${SYNC_CONFIG.model} --no-session-persistence --permission-mode acceptEdits --allowedTools ToolSearch,ArtifactData -- ${prompt}`
   .cwd(dir)
-  .env(subscriptionEnv)
+  // Headless sessions leave the artifact tools off unless this is set.
+  .env({ ...subscriptionEnv, CLAUDE_CODE_ARTIFACT: '1' })
   .text()
 // The CLI can print notices first; the model's reply is the last line.
 if (reply.trim().split('\n').at(-1) !== 'DONE') throw new Error(`Export failed: ${reply.trim()}`)
