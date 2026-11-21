@@ -129,8 +129,8 @@ const problemIn = ({ script, paragraph }: { script: string; paragraph: string })
   return null
 }
 
-// The CLI runs on the Claude Code subscription it is logged in with. Bun loads ANTHROPIC_API_KEY from .env, and a
-// CLI that inherits it bills the API instead.
+// The CLI runs on the Claude Code subscription it is logged in with. A CLI that inherits ANTHROPIC_API_KEY from the
+// shell bills the API instead.
 const subscriptionEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== 'ANTHROPIC_API_KEY'))
 
 /** One `claude -p` request with no tools, session or settings, whose reply must match `schema`. */
