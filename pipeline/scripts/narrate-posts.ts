@@ -3,6 +3,7 @@
  *
  * A post is narrated again only when its breakdown, the rules or the model settings change, so
  * reruns cost nothing for posts already done. Needs ANTHROPIC_API_KEY or an `ant auth login` profile.
+ * Without post ids it narrates the posts whose verdict is in NARRATION_CONFIG.verdicts.
  * Usage: bun run narrate [post id ...]
  */
 import { createHash } from 'node:crypto'
@@ -22,7 +23,8 @@ const unknown = [...ids].filter((id) => !posts.some((post) => post.id === id))
 if (unknown.length > 0) throw new Error(`Unknown post ids: ${unknown.join(', ')}`)
 
 const queue = posts
-  .filter((post) => (ids.size === 0 || ids.has(post.id)) && (post.deep || post.brief))
+  .filter((post) => (ids.size === 0 ? NARRATION_CONFIG.verdicts.includes(post.verdict) : ids.has(post.id)))
+  .filter((post) => post.deep || post.brief)
   .map((post) => {
     const input = JSON.stringify({
       title: post.title,

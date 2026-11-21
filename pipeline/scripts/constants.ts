@@ -1,3 +1,5 @@
+import type { Verdict } from '../../src/posts/types'
+
 export const NARRATION_CONFIG = {
   model: 'claude-opus-5-5',
   // Rewriting into prose needs little reasoning, and Opus 5.5 can't turn thinking off.
@@ -8,6 +10,8 @@ export const NARRATION_CONFIG = {
   postsPath: 'data/posts.json',
   outPath: 'data/narrations.json',
   rulesPath: 'pipeline/narration-rules.md',
+  // Without post ids, only these posts get a narration, and so audio.
+  verdicts: ['Must read'] as readonly Verdict[],
 } as const
 
 export const SPEECH_CONFIG = {

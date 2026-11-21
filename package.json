@@ -11,7 +11,8 @@
     "export-posts": "bun pipeline/scripts/export-posts.ts",
     "narrate": "bun pipeline/scripts/narrate-posts.ts",
     "speak": "bun pipeline/scripts/speak-posts.ts",
-    "upload-audio": "bun pipeline/scripts/upload-audio.ts"
+    "upload-audio": "bun pipeline/scripts/upload-audio.ts",
+    "audio": "bun run narrate; bun run speak; bun run upload-audio"
   },
   "dependencies": {
     "@kobalte/core": "0.13.11",
