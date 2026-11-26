@@ -6,7 +6,7 @@ import type { Post } from '@anurags-read/core/types'
 import { EXPLAIN_CONFIG, EXPLAIN_SYSTEM } from './constants'
 import type { Explanation } from './types'
 
-const ExplanationSchema = z.object({ definition: z.string(), example: z.string() })
+const ExplanationSchema = z.object({ term: z.string(), definition: z.string(), example: z.string() })
 
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim()
 

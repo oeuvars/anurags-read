@@ -10,7 +10,7 @@ export const EXPLAIN_CONFIG = {
   /** A selection closer than this to the viewport top gets the menu below it, clear of the sticky index. */
   flipBelowPx: 160,
   /** The answer card's width, and the space it keeps from the viewport's sides. */
-  cardWidthPx: 352,
+  cardWidthPx: 380,
   edgePx: 16,
   /** What the card says while Claude works, shuffled for each lookup; each line shows for verbMs. */
   verbs: ['Reading the passage', 'Looking it up', 'Weighing the context', 'Thinking it over', 'Finding an example', 'Putting it plainly'],
@@ -18,5 +18,7 @@ export const EXPLAIN_CONFIG = {
 } as const
 
 export const EXPLAIN_SYSTEM = `You explain a word or passage that a reader highlighted while reading a breakdown of an engineering blog post.
-Give the meaning in this context in one or two plain sentences, then one short, concrete example of it in use.
-Write for an engineer who has not met the term before. No preamble, no restating the question, no markdown.`
+Write for an engineer who has not met the term before. No preamble, no restating the question, no markdown.
+term: the highlighted word or phrase as a headword of at most four words, capitalised like the start of a sentence. For a highlighted sentence, name the idea it is about.
+definition: its meaning in this context, in at most two short sentences and 35 words. Do not repeat the term.
+example: one concrete sentence of at most 25 words that shows it in use.`

@@ -144,7 +144,7 @@ export const SelectionExplainer = (props: { root: () => HTMLElement | undefined;
               fallback={
                 <Button
                   variant="plain"
-                  class="rounded-md border border-line bg-paper px-3 py-1.5 text-sm font-semibold shadow-[0_6px_24px_-8px_rgb(0_0_0/0.25)]"
+                  class="bg-ink px-3 py-1.5 text-sm font-semibold text-paper shadow-[0_8px_24px_-10px_rgb(0_0_0/0.5)] hover:text-paper"
                   // Keeps the highlight: a mousedown on a button would otherwise clear the selection.
                   onMouseDown={(e: MouseEvent) => e.preventDefault()}
                   onClick={() => ask(at.text)}
@@ -153,10 +153,10 @@ export const SelectionExplainer = (props: { root: () => HTMLElement | undefined;
                 </Button>
               }
             >
+              {/* The ruled note: square paper under a 2px ink rule, the answer set in the header's two tones. */}
               <Stack
-                gap="2"
                 aria-live="polite"
-                class="w-full rounded-md border border-line bg-paper p-4 text-left shadow-[0_6px_24px_-8px_rgb(0_0_0/0.25)]"
+                class="w-full border-t-2 border-ink bg-paper px-[18px] pt-3.5 pb-4 text-left shadow-[0_0_0_1px_var(--color-line),0_24px_48px_-12px_rgb(0_0_0/0.45)]"
               >
                 <Switch>
                   <Match when={answer()?.state === 'failed'}>
@@ -168,10 +168,14 @@ export const SelectionExplainer = (props: { root: () => HTMLElement | undefined;
                   <Match when={((a) => a?.state === 'ready' && a.explanation)(answer())}>
                     {(explanation) => (
                       <>
-                        <Typography variant="small" class="leading-normal">
+                        <Typography variant="title" tone="muted" class="leading-[1.22]">
+                          <span class="text-ink">
+                            {explanation().term}
+                            {/[.?!]$/.test(explanation().term) ? '' : '.'}
+                          </span>{' '}
                           {explanation().definition}
                         </Typography>
-                        <Typography variant="small" tone="muted" class="leading-normal">
+                        <Typography variant="small" tone="muted" class="mt-3 border-t border-line pt-2.5 leading-normal">
                           {explanation().example}
                         </Typography>
                       </>
