@@ -13,8 +13,11 @@ const typographyVariants = cva('', {
       brand: 'text-[28px] leading-none font-semibold tracking-[-0.02em]',
       /** An article title. */
       display: 'text-[40px] leading-[1.02] font-medium tracking-[-0.035em] sm:text-[clamp(44px,6vw,76px)]',
-      /** The header sentence on the reading list. */
-      headline: 'text-[24px] leading-[1.15] font-semibold tracking-[-0.02em] sm:text-[28px] sm:leading-[1.12]',
+      /**
+       * The two-tone header sentence on the reading list and an article. It is a div with inline children, so the h1
+       * rule in styles.css never reaches it. Pretty only moves line breaks, so word spacing stays even.
+       */
+      headline: 'text-[24px] leading-[1.15] font-semibold tracking-[-0.02em] text-pretty sm:text-[28px] sm:leading-[1.12]',
       /** The one-line reason a post is worth reading, under an article title. */
       lead: 'text-[22px] leading-tight font-medium tracking-[-0.01em] sm:text-[24px]',
       /** A post title in a list, a mechanism heading in a breakdown. */
