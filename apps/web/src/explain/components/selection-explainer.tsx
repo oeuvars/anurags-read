@@ -24,6 +24,22 @@ const left = ({ x, card }: { x: number; card: boolean }) => {
   return Math.min(Math.max(x, scrollX + EXPLAIN_CONFIG.edgePx + half), scrollX + innerWidth - EXPLAIN_CONFIG.edgePx - half)
 }
 
+/** The loading line: each verb flips in from below through a blur and leaves upward the same way. */
+const Working = () => {
+  const [step, setStep] = createSignal(0)
+  const timer = setInterval(() => setStep((n) => n + 1), EXPLAIN_CONFIG.verbMs)
+  onCleanup(() => clearInterval(timer))
+  const verb = () => EXPLAIN_CONFIG.verbs[step() % EXPLAIN_CONFIG.verbs.length]
+  return (
+    <Typography variant="small" tone="muted" class="overflow-hidden" style={{ '--verb-ms': `${EXPLAIN_CONFIG.verbMs}ms` }}>
+      {/* Keyed on the step, so each verb is a new element and its animation starts over. */}
+      <Show when={verb()} keyed>
+        {(text) => <span class="verb-flip">{text}…</span>}
+      </Show>
+    </Typography>
+  )
+}
+
 /**
  * A small menu beside text highlighted inside `root`, whose one action asks Claude for a short definition and example.
  * Browsers don't let a page add items to their own Cut / Copy menu, so this floats next to it: above the selection with
@@ -157,9 +173,7 @@ export const SelectionExplainer = (props: { root: () => HTMLElement | undefined;
                     )}
                   </Match>
                   <Match when={answer()?.state === 'loading'}>
-                    <Typography variant="small" tone="muted">
-                      Asking Claude…
-                    </Typography>
+                    <Working />
                   </Match>
                 </Switch>
               </Stack>

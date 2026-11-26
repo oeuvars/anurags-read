@@ -282,6 +282,30 @@
     transition: none;
   }
 
+  /* Ask Claude's loading verbs. One keyframe run per verb: in from below out of a blur, a hold, then up into a blur. */
+  .verb-flip {
+    display: inline-block;
+    animation: verb-flip var(--verb-ms, 1400ms) var(--ease-snap) both;
+  }
+  @keyframes verb-flip {
+    0% {
+      opacity: 0;
+      filter: blur(6px);
+      transform: translateY(0.6em);
+    }
+    22%,
+    78% {
+      opacity: 1;
+      filter: blur(0);
+      transform: none;
+    }
+    100% {
+      opacity: 0;
+      filter: blur(6px);
+      transform: translateY(-0.6em);
+    }
+  }
+
   /*
    * The floating play and pause button. Hidden, it waits small and low in the corner; shown, it springs up to full size.
    * The ring is two circles with pathLength 1, so the dash offset is the share of the narration still to play.
@@ -396,6 +420,9 @@
     .narration-sheet,
     .narration-morph > i {
       transition-duration: 0ms;
+    }
+    .verb-flip {
+      animation: none;
     }
     .narration-float,
     .narration-float[data-shown] {
