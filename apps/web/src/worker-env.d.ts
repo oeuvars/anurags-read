@@ -14,7 +14,5 @@ declare module 'cloudflare:workers' {
     AUDIO: { get(key: string, options: { range: Headers }): Promise<R2ObjectBody | null> }
     /** A Worker secret; local dev reads it from apps/web/.dev.vars. */
     ANTHROPIC_API_KEY: string
-    /** Ask Claude's per-IP limiter, configured in cloudflare.config.ts. */
-    EXPLAIN_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> }
   }
 }
