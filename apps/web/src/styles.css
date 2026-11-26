@@ -282,6 +282,36 @@
     transition: none;
   }
 
+  /*
+   * Ask Claude's popup. The button and the card grow in from the side the selection is on, a few pixels short of full
+   * size and slightly soft; the answer then sharpens into the card over the loading line.
+   */
+  .pop-in {
+    transform-origin: 50% 100%;
+    animation: pop-in 220ms var(--ease-snap) both;
+  }
+  [data-below] > .pop-in {
+    --pop-y: -4px;
+    transform-origin: 50% 0;
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      filter: blur(2px);
+      transform: translateY(var(--pop-y, 4px)) scale(0.96);
+    }
+  }
+  .answer-in {
+    animation: answer-in 300ms var(--ease-snap) both;
+  }
+  @keyframes answer-in {
+    from {
+      opacity: 0;
+      filter: blur(4px);
+      transform: translateY(3px);
+    }
+  }
+
   /* Ask Claude's loading verbs. One keyframe run per verb: in from below out of a blur, a hold, then up into a blur. */
   .verb-flip {
     display: inline-block;
@@ -421,7 +451,9 @@
     .narration-morph > i {
       transition-duration: 0ms;
     }
-    .verb-flip {
+    .verb-flip,
+    .pop-in,
+    .answer-in {
       animation: none;
     }
     .narration-float,

@@ -133,6 +133,7 @@ export const SelectionExplainer = (props: { root: () => HTMLElement | undefined;
             align="center"
             class="absolute z-30 -translate-x-1/2"
             classList={{ '-translate-y-full': !at.below }}
+            data-below={at.below || undefined}
             style={{
               left: `${left({ x: at.x, card: !!answer() })}px`,
               top: `${at.y}px`,
@@ -144,7 +145,7 @@ export const SelectionExplainer = (props: { root: () => HTMLElement | undefined;
               fallback={
                 <Button
                   variant="plain"
-                  class="bg-ink px-3 py-1.5 text-sm font-semibold text-paper shadow-[0_8px_24px_-10px_rgb(0_0_0/0.5)] hover:text-paper"
+                  class="pop-in bg-ink px-3 py-1.5 text-sm font-semibold text-paper shadow-[0_8px_24px_-10px_rgb(0_0_0/0.5)] hover:text-paper"
                   // Keeps the highlight: a mousedown on a button would otherwise clear the selection.
                   onMouseDown={(e: MouseEvent) => e.preventDefault()}
                   onClick={() => ask(at.text)}
@@ -156,7 +157,7 @@ export const SelectionExplainer = (props: { root: () => HTMLElement | undefined;
               {/* The ruled note: square paper under a 2px ink rule, the answer set in the header's two tones. */}
               <Stack
                 aria-live="polite"
-                class="w-full border-t-2 border-ink bg-paper px-[18px] pt-3.5 pb-4 text-left shadow-[0_0_0_1px_var(--color-line),0_24px_48px_-12px_rgb(0_0_0/0.45)]"
+                class="pop-in w-full border-t-2 border-ink bg-paper px-[18px] pt-3.5 pb-4 text-left shadow-[0_0_0_1px_var(--color-line),0_24px_48px_-12px_rgb(0_0_0/0.45)]"
               >
                 <Switch>
                   <Match when={answer()?.state === 'failed'}>
@@ -168,14 +169,14 @@ export const SelectionExplainer = (props: { root: () => HTMLElement | undefined;
                   <Match when={((a) => a?.state === 'ready' && a.explanation)(answer())}>
                     {(explanation) => (
                       <>
-                        <Typography variant="title" tone="muted" class="leading-[1.22]">
+                        <Typography variant="title" tone="muted" class="answer-in leading-[1.22]">
                           <span class="text-ink">
                             {explanation().term}
                             {/[.?!]$/.test(explanation().term) ? '' : '.'}
                           </span>{' '}
                           {explanation().definition}
                         </Typography>
-                        <Typography variant="small" tone="muted" class="mt-3 border-t border-line pt-2.5 leading-normal">
+                        <Typography variant="small" tone="muted" class="answer-in mt-3 border-t border-line pt-2.5 leading-normal [animation-delay:70ms]">
                           {explanation().example}
                         </Typography>
                       </>
