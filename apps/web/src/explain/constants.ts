@@ -17,6 +17,8 @@ export const EXPLAIN_CONFIG = {
   verbMs: 1400,
   /** How long the popup's exit plays before it unmounts; matches .pop-in's exit in styles.css. */
   leaveMs: 160,
+  /** After a tap inside the popup, how long a cleared selection is not taken as the reader closing it. */
+  menuTapGraceMs: 700,
 } as const
 
 export const EXPLAIN_SYSTEM = `You explain a word or passage that a reader highlighted while reading a breakdown of an engineering blog post.

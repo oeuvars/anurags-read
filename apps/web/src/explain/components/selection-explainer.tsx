@@ -13,6 +13,9 @@ interface Anchor {
   x: number
   y: number
   below: boolean
+  /** Touch screens: iOS and Android draw their own Copy / Look Up menu and handles around the selection, so the popup
+   *  docks to the bottom edge instead of sitting next to the text. */
+  docked: boolean
 }
 
 type Answer = { state: 'loading' } | { state: 'ready'; explanation: Explanation } | { state: 'failed' }
@@ -48,7 +51,7 @@ const Working = () => {
 /**
  * A small menu beside text highlighted inside `root`, whose one action asks Claude for a short definition and example.
  * Browsers don't let a page add items to their own Cut / Copy menu, so this floats next to it: above the selection with
- * a mouse, below it on touch screens, where the system menu takes the space above.
+ * a mouse. On touch screens it docks to the bottom edge, clear of the system menu and selection handles.
  */
 export const SelectionExplainer = (props: { root: () => HTMLElement | undefined; postId: string }) => {
   const [anchor, setAnchor] = createSignal<Anchor>()
@@ -59,6 +62,8 @@ export const SelectionExplainer = (props: { root: () => HTMLElement | undefined;
   const [leaving, setLeaving] = createSignal(false)
   let menu: HTMLDivElement | undefined
   let pressing = false
+  // When the last press inside the popup began. On iOS a tap on the button clears the selection before the click.
+  let menuPressAt = Number.NEGATIVE_INFINITY
   let leaveTimer: ReturnType<typeof setTimeout> | undefined
 
   const stay = () => {
@@ -92,24 +97,31 @@ export const SelectionExplainer = (props: { root: () => HTMLElement | undefined;
     const text = selection.toString().trim()
     const range = selection.rangeCount ? selection.getRangeAt(0) : undefined
     if (!range || !text || text.length > EXPLAIN_CONFIG.maxChars || !props.root()?.contains(range.commonAncestorContainer)) {
+      if (performance.now() - menuPressAt < EXPLAIN_CONFIG.menuTapGraceMs) return
       close()
       return
     }
     stay()
     if (text === anchor()?.text) return
     const rect = range.getBoundingClientRect()
-    const below = matchMedia('(pointer: coarse)').matches || rect.top < EXPLAIN_CONFIG.flipBelowPx
+    const docked = matchMedia('(pointer: coarse)').matches
+    const below = !docked && rect.top < EXPLAIN_CONFIG.flipBelowPx
     setAnswer(undefined)
     setAnchor({
       text,
       x: rect.left + rect.width / 2 + scrollX,
       y: (below ? rect.bottom + EXPLAIN_CONFIG.offsetPx : rect.top - EXPLAIN_CONFIG.offsetPx) + scrollY,
       below,
+      docked,
     })
   }
 
   // The selection settles on pointerup; updating mid-drag would chase the cursor.
-  const onPointerDown = (e: PointerEvent) => (pressing = !menu?.contains(e.target as Node))
+  const onPointerDown = (e: PointerEvent) => {
+    const inMenu = !!menu?.contains(e.target as Node)
+    pressing = !inMenu
+    if (inMenu) menuPressAt = e.timeStamp
+  }
   const onPointerUp = () => {
     pressing = false
     update()
@@ -145,13 +157,14 @@ export const SelectionExplainer = (props: { root: () => HTMLElement | undefined;
           <Stack
             ref={menu}
             align="center"
-            class="absolute z-30 -translate-x-1/2"
-            classList={{ '-translate-y-full': !at.below }}
+            class="z-30 -translate-x-1/2"
+            classList={{ absolute: !at.docked, fixed: at.docked, '-translate-y-full': !at.below && !at.docked }}
             data-below={at.below || undefined}
             data-leaving={leaving() || undefined}
             style={{
-              left: `${left({ x: at.x, card: !!answer() })}px`,
-              top: `${at.y}px`,
+              ...(at.docked
+                ? { left: '50%', bottom: `calc(${EXPLAIN_CONFIG.edgePx}px + env(safe-area-inset-bottom))` }
+                : { left: `${left({ x: at.x, card: !!answer() })}px`, top: `${at.y}px` }),
               width: answer() ? `min(${EXPLAIN_CONFIG.cardWidthPx}px, calc(100vw - ${2 * EXPLAIN_CONFIG.edgePx}px))` : undefined,
             }}
           >
