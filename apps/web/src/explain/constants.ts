@@ -15,6 +15,8 @@ export const EXPLAIN_CONFIG = {
   /** What the card says while Claude works, shuffled for each lookup; each line shows for verbMs. */
   verbs: ['Reading the passage', 'Looking it up', 'Weighing the context', 'Thinking it over', 'Finding an example', 'Putting it plainly'],
   verbMs: 1400,
+  /** How long the popup's exit plays before it unmounts; matches .pop-in's exit in styles.css. */
+  leaveMs: 160,
 } as const
 
 export const EXPLAIN_SYSTEM = `You explain a word or passage that a reader highlighted while reading a breakdown of an engineering blog post.

@@ -284,7 +284,8 @@
 
   /*
    * Ask Claude's popup. The button and the card grow in from the side the selection is on, a few pixels short of full
-   * size and slightly soft; the answer then sharpens into the card over the loading line.
+   * size and slightly soft, and shrink back the same way when they close; the answer sharpens into the card over the
+   * loading line.
    */
   .pop-in {
     transform-origin: 50% 100%;
@@ -296,6 +297,22 @@
   }
   @keyframes pop-in {
     from {
+      opacity: 0;
+      filter: blur(2px);
+      transform: translateY(var(--pop-y, 4px)) scale(0.96);
+    }
+  }
+  [data-leaving] > .pop-in {
+    pointer-events: none;
+    animation: pop-out 160ms ease-in both;
+  }
+  @keyframes pop-fade {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-out {
+    to {
       opacity: 0;
       filter: blur(2px);
       transform: translateY(var(--pop-y, 4px)) scale(0.96);
@@ -455,6 +472,9 @@
     .pop-in,
     .answer-in {
       animation: none;
+    }
+    [data-leaving] > .pop-in {
+      animation: pop-fade 160ms ease-in both;
     }
     .narration-float,
     .narration-float[data-shown] {

@@ -55,12 +55,24 @@ export const SelectionExplainer = (props: { root: () => HTMLElement | undefined;
   // A plain signal, not createResource: reading a failed resource throws into the router's error boundary, which
   // re-mounts the page and drops the highlight.
   const [answer, setAnswer] = createSignal<Answer>()
+  // Closing plays the popup's exit before it unmounts; a new selection in the meantime cancels it.
+  const [leaving, setLeaving] = createSignal(false)
   let menu: HTMLDivElement | undefined
   let pressing = false
+  let leaveTimer: ReturnType<typeof setTimeout> | undefined
 
+  const stay = () => {
+    clearTimeout(leaveTimer)
+    setLeaving(false)
+  }
   const close = () => {
-    setAnchor(undefined)
-    setAnswer(undefined)
+    if (!anchor() || leaving()) return
+    setLeaving(true)
+    leaveTimer = setTimeout(() => {
+      setLeaving(false)
+      setAnchor(undefined)
+      setAnswer(undefined)
+    }, EXPLAIN_CONFIG.leaveMs)
   }
 
   const ask = (text: string) => {
@@ -83,6 +95,7 @@ export const SelectionExplainer = (props: { root: () => HTMLElement | undefined;
       close()
       return
     }
+    stay()
     if (text === anchor()?.text) return
     const rect = range.getBoundingClientRect()
     const below = matchMedia('(pointer: coarse)').matches || rect.top < EXPLAIN_CONFIG.flipBelowPx
@@ -121,6 +134,7 @@ export const SelectionExplainer = (props: { root: () => HTMLElement | undefined;
       document.removeEventListener('pointerup', onPointerUp)
       document.removeEventListener('pointercancel', onPointerUp)
       removeEventListener('keydown', onKey, true)
+      clearTimeout(leaveTimer)
     })
   })
 
@@ -134,6 +148,7 @@ export const SelectionExplainer = (props: { root: () => HTMLElement | undefined;
             class="absolute z-30 -translate-x-1/2"
             classList={{ '-translate-y-full': !at.below }}
             data-below={at.below || undefined}
+            data-leaving={leaving() || undefined}
             style={{
               left: `${left({ x: at.x, card: !!answer() })}px`,
               top: `${at.y}px`,
