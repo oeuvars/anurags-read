@@ -13,6 +13,8 @@ export default defineConfig({
       // Narration mp3s, uploaded by pipeline/scripts/upload-audio.ts. Local dev reads the real bucket, since the
       // renders only exist there.
       AUDIO: bindings.r2({ name: 'anurags-read-audio', dev: { remote: true } }),
+      // Ask Claude's API key. Local dev reads it from .dev.vars, which cf loads only for declared secrets.
+      ANTHROPIC_API_KEY: bindings.secret(),
     },
   },
 })
