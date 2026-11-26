@@ -6,6 +6,14 @@
 /* Hallmark · answered F11 · the 3px underline under the article title is the Swiss Design Awards signature this design copies, and at 76px it reads thin */
 @import 'tailwindcss';
 
+@font-face {
+  font-family: 'Saans';
+  src: url('/fonts/saans.woff2') format('woff2');
+  font-weight: 300 900;
+  font-style: oblique 0deg 10deg;
+  font-display: swap;
+}
+
 /* Swiss index: one typeface, one red, ruled lists. Text colours clear 4.5:1 on their paper. */
 :root {
   /* Neutrals lean a hair toward the red (hue 29), so greys and the signal read as one palette. */
@@ -39,7 +47,7 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-signal: var(--signal);
-  --font-sans: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Saans', 'Helvetica Neue', Arial, sans-serif;
 }
 
 @layer base {

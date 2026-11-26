@@ -26,9 +26,7 @@ export const Route = createRootRouteWithContext()({
       { name: 'twitter:card', content: 'summary_large_image' },
     ],
     links: [
-      { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-      { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' },
-      { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap' },
+      { rel: 'preload', href: '/fonts/saans.woff2', as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
       { rel: 'stylesheet', href: styleCss },
       // Files in public/, all the owl with its red bookmark: the .ico for browsers without SVG icons, the SVG
       // (dark-mode aware) for the rest.

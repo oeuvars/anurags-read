@@ -5,7 +5,7 @@ import { cva } from 'class-variance-authority'
 import type { VariantProps } from 'class-variance-authority'
 import { cn } from '../../lib/utils'
 
-// The type scale: one face (Inter Tight), tight tracking on the large sizes, 15px body set on <body>.
+// The type scale: one face (Saans), tight tracking on the large sizes, 15px body set on <body>.
 const typographyVariants = cva('', {
   variants: {
     variant: {

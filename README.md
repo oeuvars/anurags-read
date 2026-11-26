@@ -1,6 +1,6 @@
 # Anurag's Read
 
-A reading list of engineering blog posts, scored 0 to 10, with a deep breakdown of each post. Built with TanStack Start and Solid, styled with Tailwind in a Swiss index layout: one typeface (Inter Tight), one red for must-reads, ruled lists. Colour tokens live in `apps/web/src/styles.css` and follow the system light or dark setting. The logo, the ink owl, lives in `design/logo/`; its `package/` holds the files to use.
+A reading list of engineering blog posts, scored 0 to 10, with a deep breakdown of each post. Built with TanStack Start and Solid, styled with Tailwind in a Swiss index layout: one typeface (Saans, self-hosted in `apps/web/public/fonts`), one red for must-reads, ruled lists. Colour tokens live in `apps/web/src/styles.css` and follow the system light or dark setting. The logo, the ink owl, lives in `design/logo/`; its `package/` holds the files to use.
 
 ```bash
 bun install
