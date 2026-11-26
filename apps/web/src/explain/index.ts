@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { env } from 'cloudflare:workers'
 import { z } from 'zod'
 import type { Post } from '@anurags-read/core/types'
@@ -50,13 +50,11 @@ export class Explainer {
     const passage = passages.find((p) => p.includes(selection))
 
     this.#client ??= new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
-    const response = await this.#client.beta.messages.parse({
+    const response = await this.#client.messages.parse({
       model: EXPLAIN_CONFIG.model,
       max_tokens: EXPLAIN_CONFIG.maxTokens,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
       system: EXPLAIN_SYSTEM,
-      output_config: { effort: EXPLAIN_CONFIG.effort, format: betaZodOutputFormat(ExplanationSchema) },
+      output_config: { effort: EXPLAIN_CONFIG.effort, format: zodOutputFormat(ExplanationSchema) },
       messages: [
         {
           role: 'user',

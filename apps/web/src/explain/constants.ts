@@ -1,6 +1,6 @@
 export const EXPLAIN_CONFIG = {
-  model: 'claude-opus-5-5',
-  // Thinking can't be turned off on Opus 5.5; low effort keeps a one-word lookup fast and cheap.
+  // A definition is an easy task, and Haiku keeps each lookup to a small fraction of a cent.
+  model: 'claude-haiku-5-5',
   effort: 'low',
   maxTokens: 2048,
   /** Longest selection the menu offers to explain, and the server accepts. */
