@@ -283,6 +283,63 @@
   }
 
   /*
+   * The floating play and pause button. Hidden, it waits small and low in the corner; shown, it springs up to full size.
+   * The ring is two circles with pathLength 1, so the dash offset is the share of the narration still to play.
+   */
+  .narration-float {
+    position: fixed;
+    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    z-index: 29;
+    width: 52px;
+    height: 52px;
+    border-radius: 9999px;
+    background: var(--ink);
+    box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.45);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(24px) scale(0.5);
+    transition:
+      transform 260ms var(--ease-snap),
+      opacity 180ms ease,
+      visibility 0s 260ms;
+  }
+  .narration-float[data-shown] {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition:
+      transform 520ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      opacity 200ms ease,
+      visibility 0s;
+  }
+  .narration-float[data-shown]:active {
+    transform: scale(0.92);
+    transition-duration: 120ms;
+  }
+  .narration-float-track,
+  .narration-float-ring {
+    fill: none;
+    stroke-width: 2;
+  }
+  .narration-float-track {
+    stroke: color-mix(in oklch, var(--paper) 18%, transparent);
+  }
+  .narration-float-ring {
+    stroke: var(--paper);
+    stroke-dasharray: 1;
+    stroke-linecap: round;
+  }
+  /* The glyph sits a hair right while it is a triangle, so play looks centred in the circle. */
+  .narration-float > .narration-morph {
+    transform: translateX(1.5px);
+    transition: transform 220ms var(--ease-snap);
+  }
+  .narration-float[data-playing] > .narration-morph {
+    transform: none;
+  }
+
+  /*
    * Play and pause are one glyph in two halves. Each half is a four-point polygon: as play, the left and right slices
    * of the triangle; as pause, the two bars. The point counts match, so the clip-paths morph between them.
    */
@@ -339,6 +396,11 @@
     .narration-sheet,
     .narration-morph > i {
       transition-duration: 0ms;
+    }
+    .narration-float,
+    .narration-float[data-shown] {
+      transform: none;
+      transition: opacity 150ms ease, visibility 0s;
     }
     .narration-bars > span {
       animation: none;

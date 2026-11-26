@@ -21,6 +21,8 @@ export const NarrationPlayer = (props: { audioKey: string; title: string; compan
   const [duration, setDuration] = createSignal(Number.NaN)
   const [rate, setRate] = createSignal(1)
   const [drag, setDrag] = createSignal(0)
+  // Listen has scrolled out of view, so the floating button stands in for it.
+  const [away, setAway] = createSignal(false)
   let audio: HTMLAudioElement | undefined
   let trigger: HTMLButtonElement | undefined
   let toggle: HTMLButtonElement | undefined
@@ -28,6 +30,7 @@ export const NarrationPlayer = (props: { audioKey: string; title: string; compan
   let dragStart: { y: number; at: number } | undefined
 
   const started = () => playing() || time() > 0
+  const floating = () => started() && away() && !open()
   // A failed load leaves the element paused, which the play and pause events already show.
   const play = () => audio?.play().catch(() => setPlaying(false))
   const seek = (seconds: number) => {
@@ -86,8 +89,11 @@ export const NarrationPlayer = (props: { audioKey: string; title: string; compan
     media.addEventListener('ended', () => seek(0))
     audio = media
     addEventListener('keydown', onKey, { capture: true })
+    const watch = new IntersectionObserver(([entry]) => setAway(!entry?.isIntersecting))
+    if (trigger) watch.observe(trigger)
     onCleanup(() => {
       media.pause()
+      watch.disconnect()
       removeEventListener('keydown', onKey, { capture: true })
     })
   })
@@ -157,6 +163,32 @@ export const NarrationPlayer = (props: { audioKey: string; title: string; compan
       </Button>
 
       <Portal>
+        {/* Once Listen scrolls away, a round play and pause button rises into the bottom right corner, its ring the progress. */}
+        <Button
+          variant="plain"
+          aria-label={playing() ? 'Pause narration' : 'Play narration'}
+          inert={!floating() || undefined}
+          data-shown={floating() || undefined}
+          data-playing={playing() || undefined}
+          class="narration-float items-center justify-center text-paper hover:text-paper"
+          onClick={() => (playing() ? audio?.pause() : play())}
+        >
+          <svg viewBox="0 0 52 52" aria-hidden="true" class="absolute inset-0 size-full -rotate-90">
+            <circle cx="26" cy="26" r="24" pathLength="1" class="narration-float-track" />
+            <circle
+              cx="26"
+              cy="26"
+              r="24"
+              pathLength="1"
+              class="narration-float-ring"
+              style={{ 'stroke-dashoffset': 1 - (Number.isFinite(duration()) && duration() > 0 ? time() / duration() : 0) }}
+            />
+          </svg>
+          <span aria-hidden="true" class="narration-morph">
+            <i />
+            <i />
+          </span>
+        </Button>
         <Stack aria-hidden="true" class="narration-overlay" data-open={open() || undefined} onClick={hide} />
         <Stack
           as="dialog"
