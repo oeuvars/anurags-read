@@ -26,10 +26,15 @@ const left = ({ x, card }: { x: number; card: boolean }) => {
 
 /** The loading line: each verb flips in from below through a blur and leaves upward the same way. */
 const Working = () => {
+  // A fresh order for every lookup, so the card doesn't open on the same line each time.
+  const verbs = EXPLAIN_CONFIG.verbs
+    .map((text) => ({ text, rank: Math.random() }))
+    .toSorted((x, y) => x.rank - y.rank)
+    .map(({ text }) => text)
   const [step, setStep] = createSignal(0)
   const timer = setInterval(() => setStep((n) => n + 1), EXPLAIN_CONFIG.verbMs)
   onCleanup(() => clearInterval(timer))
-  const verb = () => EXPLAIN_CONFIG.verbs[step() % EXPLAIN_CONFIG.verbs.length]
+  const verb = () => verbs[step() % verbs.length]
   return (
     <Typography variant="small" tone="muted" class="overflow-hidden" style={{ '--verb-ms': `${EXPLAIN_CONFIG.verbMs}ms` }}>
       {/* Keyed on the step, so each verb is a new element and its animation starts over. */}

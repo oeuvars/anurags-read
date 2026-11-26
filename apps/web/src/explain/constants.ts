@@ -12,7 +12,7 @@ export const EXPLAIN_CONFIG = {
   /** The answer card's width, and the space it keeps from the viewport's sides. */
   cardWidthPx: 352,
   edgePx: 16,
-  /** What the card says while Claude works, one after another; each line shows for verbMs. */
+  /** What the card says while Claude works, shuffled for each lookup; each line shows for verbMs. */
   verbs: ['Reading the passage', 'Looking it up', 'Weighing the context', 'Thinking it over', 'Finding an example', 'Putting it plainly'],
   verbMs: 1400,
 } as const
