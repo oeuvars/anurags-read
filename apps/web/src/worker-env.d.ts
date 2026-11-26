@@ -12,5 +12,7 @@ declare module 'cloudflare:workers' {
 
   export const env: {
     AUDIO: { get(key: string, options: { range: Headers }): Promise<R2ObjectBody | null> }
+    /** A Worker secret; local dev reads it from apps/web/.dev.vars. */
+    ANTHROPIC_API_KEY: string
   }
 }

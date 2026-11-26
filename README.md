@@ -41,3 +41,7 @@ The daily task in `apps/pipeline/daily-task-prompt.md` writes scored posts to th
 The workflow needs these repository secrets: `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, so Claude runs on the subscription), `FISH_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The backing track stays out of git under its license; CI downloads it from the `anurags-read-pipeline` R2 bucket.
 
 The post schema is `Post` in `packages/core/src/types.ts`.
+
+## Ask Claude
+
+Highlighting up to 400 characters of an article's breakdown shows an Ask Claude button that returns a short definition and an example (`apps/web/src/explain/`). The Worker calls the Anthropic API with the `ANTHROPIC_API_KEY` secret: set it with `wrangler secret put ANTHROPIC_API_KEY` for production and in `apps/web/.dev.vars` for local dev. The server explains only text found in that post, so the endpoint can't be used as a general Claude proxy. Nothing rate-limits it.

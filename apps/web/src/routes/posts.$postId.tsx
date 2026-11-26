@@ -4,6 +4,7 @@ import type { JSX } from 'solid-js'
 import { NarrationPlayer } from '../audio/components/narration-player'
 import { SiteBrand } from '../components/site-brand'
 import { SiteFooter } from '../components/site-footer'
+import { SelectionExplainer } from '../explain/components/selection-explainer'
 import { Grid } from '../components/ui/grid'
 import { Stack } from '../components/ui/stack'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table'
@@ -395,6 +396,7 @@ function Article() {
         </Grid>
       </Grid>
 
+      <SelectionExplainer root={() => body} postId={post().id} />
       <SiteFooter />
     </Stack>
   )
