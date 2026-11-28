@@ -23311,6 +23311,157 @@
   "why": "A good example of choosing a data source by doing the math: tracing samples too few failures, so the team measured inside the service. Useful for anyone who needs to find which dependencies can break their service. The post gives no outcome metrics."
  },
  {
+  "id": "aws-9e6e8f1a36f07820",
+  "company": "AWS",
+  "deep": {
+   "architecture": [
+    "An Auto Scaling group allocates EC2 Mac Dedicated Hosts, which have a 24-hour minimum.",
+    "A VM manager on each host starts macOS guests from prepared images.",
+    "Each guest has a snapshot process that serves disk I/O through an NBD frontend and stores snapshots in S3.",
+    "Each guest also has a user-space Ethernet gateway that checks frames and applies session policy.",
+    "Allowed traffic goes to a host tunnel interface, where pf rules and proxies route it.",
+    "The Devin agent runs on EC2 in the same Region and drives the guest through a live view and the accessibility tree."
+   ],
+   "context": [
+    "Devin ran on Linux and Windows VMs only.",
+    "It could write Swift but could not build or run Apple apps.",
+    "Customers had to use their own CI or Mac fleet.",
+    "A macOS workspace needed the same traits as other workspaces: persistent disk, session network rules, ready tools and a live view."
+   ],
+   "decisions": [
+    {
+     "choice": "Add an NBD frontend for VM disks",
+     "rejected": "vhost-user, used on Linux",
+     "why": "The Virtualization framework does not support it. The same storage design still works."
+    },
+    {
+     "choice": "Use a file-handle network attachment",
+     "rejected": "Apple NAT",
+     "why": "Apple NAT manages pf rules, which conflicted with Cognition's own pf control."
+    },
+    {
+     "choice": "Drive apps through the accessibility tree",
+     "rejected": "Screenshot-only control",
+     "why": "Screenshots are slow and costly, and the tree gives structure like a browser DOM."
+    },
+    {
+     "choice": "Rent hosts through the EC2 API",
+     "rejected": "Buying and running physical Macs",
+     "why": "API capacity scales in six Regions."
+    }
+   ],
+   "failures": [
+    "Fresh macOS shows permission dialogs that block an agent.",
+    "Lagging video can show stale app state.",
+    "The accessibility tree misses custom-drawn content, so screenshots remain needed.",
+    "The 24-hour minimum and two-VM limit constrain cost and density.",
+    "The post gives no failure rates or snapshot sizes."
+   ],
+   "glossary": [
+    {
+     "meaning": "A physical server rented for one customer.",
+     "term": "Dedicated Host"
+    },
+    {
+     "meaning": "A protocol that serves a block device over a connection.",
+     "term": "NBD"
+    },
+    {
+     "meaning": "A structured list of on-screen controls with roles and names.",
+     "term": "Accessibility tree"
+    },
+    {
+     "meaning": "The packet filter firewall on macOS.",
+     "term": "pf"
+    }
+   ],
+   "lessons": [
+    "Release idle VMs and resume from snapshots to save host cost.",
+    "Enforce network policy per VM, outside the guest.",
+    "Cap queues and drop stale frames in streaming code.",
+    "Give agents structured data before you give them pixels."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The snapshot process keeps running after guest shutdown.",
+      "It writes pending data and uploads the snapshot.",
+      "The VM manager waits for the upload before cleanup.",
+      "A session can free and reclaim its VM many times and resume in seconds."
+     ],
+     "name": "Snapshot on shutdown"
+    },
+    {
+     "detail": [
+      "A file-handle attachment passes raw Ethernet frames over a local Unix datagram socket.",
+      "The gateway answers ARP and checks that each source IP matches the guest address.",
+      "Valid IP packets go to the tunnel interface for policy."
+     ],
+     "name": "Per-VM network gateway"
+    },
+    {
+     "detail": [
+      "Cognition mounts the image disk and edits the user account and settings databases directly.",
+      "So accessibility and screen recording permissions exist before first boot.",
+      "A boot pass then installs tools, checks Xcode, warms the Simulator and lets Spotlight finish."
+     ],
+     "name": "Image preparation"
+    },
+    {
+     "detail": [
+      "ScreenCaptureKit captures frames into a small pool of reusable buffers.",
+      "The code copies a frame when it must keep it.",
+      "Queues have caps and stale backlog is not replayed.",
+      "A lagging Simulator stream restarts from a recent keyframe, because dropped data breaks later frames."
+     ],
+     "name": "Live view"
+    },
+    {
+     "detail": [
+      "Devin queries by role and name, such as a button called Resume.",
+      "It gets a reference like @i17 with allowed actions.",
+      "It acts on the reference, then rereads the tree to confirm."
+     ],
+     "name": "Accessibility loop"
+    }
+   ],
+   "numbers": [
+    "A fresh macOS VM starts in under a minute.",
+    "About 90% of sessions release their VM when idle.",
+    "Each host runs two isolated workspaces, from the macOS license limit.",
+    "Dedicated Hosts have a 24-hour minimum.",
+    "Support launched September 15, 2026, and nearly 1,000 organizations used it in six weeks.",
+    "Cognition estimates setup is 15 to 20 times faster than a customer Mac."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 11,
+  "published": "2026-11-19",
+  "score": 7.8,
+  "scoredAt": "2026-11-25T01:08:11Z",
+  "summary": [
+   "Cognition needed Devin to build and run Apple apps, which requires macOS.",
+   "It runs macOS guest VMs on EC2 Mac Dedicated Hosts with Apple's Virtualization framework.",
+   "Disks persist as snapshots in S3, and about 90% of sessions release their VM when idle.",
+   "Each VM gets its own user-space network gateway that enforces session access rules.",
+   "Devin controls apps through the accessibility tree instead of screenshots alone.",
+   "A fresh macOS VM starts in under a minute."
+  ],
+  "title": "AI coding agents on Amazon EC2 Mac: how Cognition scales Devin for macOS",
+  "topics": [
+   "virtualization",
+   "ai agents",
+   "networking",
+   "storage"
+  ],
+  "url": "https://aws.amazon.com/blogs/architecture/ai-coding-agents-on-amazon-ec2-mac-how-cognition-scales-devin-for-macos/",
+  "verdict": "Worth reading",
+  "why": [
+   "It shows real design choices for running a fleet of macOS virtual machines for an AI agent.",
+   "The snapshot, network policy and video-stream lessons transfer to other sandbox platforms."
+  ]
+ },
+ {
   "id": "canva-441635038356b237",
   "brief": {
    "approach": [
@@ -32308,6 +32459,171 @@
   "why": "Shows how one cascading delete can block a routine migration and break logical replication. A product engineer learns to prefer soft deletes and small batched deletes."
  },
  {
+  "id": "planetscale-cbe8940e4019cdd0",
+  "company": "PlanetScale",
+  "deep": {
+   "architecture": [
+    "Every user's rows live on one shard, chosen by user_id modulo the shard count.",
+    "Web servers, workers, and cron jobs each hold the routing code and a connection pool to every shard.",
+    "To move a user, the team copies rows and advances the target ID counter.",
+    "New writes keep replicating until a deploy switches routing, then data is verified.",
+    "Reverse replication protects rollback, and the old rows are deleted last.",
+    "The post then compares this design with a sharding layer, Vitess for MySQL or Neki for Postgres."
+   ],
+   "context": [
+    "The example marketplace keeps buyers, sellers, orders, and payments in one Postgres database.",
+    "Read replicas help reads only, and one server has a size limit.",
+    "Large databases also make backups and restores slow and make replicas lag during write spikes.",
+    "The team shards by user_id inside the application, so one function picks the connection for each user."
+   ],
+   "decisions": [
+    {
+     "choice": "Embed shard ID in generated IDs",
+     "rejected": "UUIDs, fan-out queries, and passing user_id everywhere",
+     "why": "UUIDs hide the shard, fan-out multiplies queries, and some callers only have an external ID."
+    },
+    {
+     "choice": "Use sagas for cross-shard writes",
+     "rejected": "Two-phase commit",
+     "why": "Most teams avoid holding locks and running a coordinator, and accept a pending state instead."
+    },
+    {
+     "choice": "Give large brands a dedicated shard through an exceptions map",
+     "rejected": "Resharding alone",
+     "why": "A hot customer stays hot on any new shard, so it needs its own server."
+    },
+    {
+     "choice": "Start on a sharding layer such as Vitess or Neki",
+     "rejected": "Building routing in the app, then migrating later",
+     "why": "Late migration is slow, with Slack at about three years and Etsy at about five."
+    }
+   ],
+   "failures": [
+    "Misrouted users and lost shipment updates appear during deploy windows.",
+    "Making old shards read-only breaks checkout and cart writes.",
+    "With nine primaries, failovers happen about nine times as often.",
+    "Every process must reconnect to a new primary, so errors continue until it does.",
+    "Neki does not make cross-shard writes atomic today, so shard keys must keep most writes on one shard."
+   ],
+   "glossary": [
+    {
+     "meaning": "The column, here user_id, that decides which shard stores a row.",
+     "term": "Shard key"
+    },
+    {
+     "meaning": "A series of local transactions with compensating undo steps instead of one atomic commit.",
+     "term": "Saga"
+    },
+    {
+     "meaning": "A table written in the same transaction as the data, so a worker can retry the follow-up action.",
+     "term": "Outbox"
+    },
+    {
+     "meaning": "A MySQL sharding layer that sits between the application and the shards.",
+     "term": "Vitess"
+    },
+    {
+     "meaning": "A PlanetScale sharding layer for Postgres from the Vitess team, in platform preview.",
+     "term": "Neki"
+    }
+   ],
+   "lessons": [
+    "Routing code is small, but resharding, IDs, lookups, and failover cost far more.",
+    "Pick a shard key so most writes touch one shard.",
+    "Plan for hot tenants early, because adding shards does not cool them.",
+    "Count maintenance work per shard, since backups, upgrades, and schema changes all multiply.",
+    "Treat the vendor pitch with care, but the failure list applies to any sharding design."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Going from modulus 4 to 8 remaps about half of all users.",
+      "Each process deploys the new routing at a different time.",
+      "A cancel can reach the new shard while a worker still marks the same order shipped on the old shard.",
+      "The shipment write never reaches the new shard and is lost.",
+      "A config service shrinks the window but still needs paused writes."
+     ],
+     "name": "Resharding race"
+    },
+    {
+     "detail": [
+      "Per-shard sequences collide, so order 1042 can exist on two shards.",
+      "An Instagram-style 64-bit ID holds 41 bits of time, 13 bits of shard, and 10 bits of sequence.",
+      "A bit shift reads the shard from the ID.",
+      "A reshard breaks old IDs, so Instagram mapped a few thousand logical buckets to servers.",
+      "External IDs such as payment charges need a lookup table, which becomes a single point of failure."
+     ],
+     "name": "Shard-aware IDs"
+    },
+    {
+     "detail": [
+      "A coordinator asks each shard to prepare, and each shard locks its row and votes.",
+      "After unanimous yes, the coordinator logs COMMIT and tells both shards to commit.",
+      "Rows stay locked for the whole protocol.",
+      "A coordinator crash after the votes keeps locks until recovery.",
+      "The team must build a durable log and crash recovery."
+     ],
+     "name": "Two-phase commit"
+    },
+    {
+     "detail": [
+      "A local transaction debits the buyer and writes an outbox record in the same commit.",
+      "A worker retries the credit on the seller shard until it works.",
+      "The credit must be idempotent so the seller is not paid twice.",
+      "A permanent error, such as a closed account, triggers a compensating refund.",
+      "The app needs a pending state while this runs."
+     ],
+     "name": "Saga with outbox"
+    },
+    {
+     "detail": [
+      "One ALTER TABLE becomes nine runs across nine shards.",
+      "An ALTER waits behind a long transaction, and later queries queue behind the ALTER.",
+      "A failed CREATE INDEX CONCURRENTLY leaves an INVALID index that someone must find and drop.",
+      "The team needs a rollout tool that verifies each shard, retries, and flags drift."
+     ],
+     "name": "Shard-by-shard schema change"
+    }
+   ],
+   "numbers": [
+    "Modulus changes from 4 to 8 shards, plus one brand shard makes 9.",
+    "Resharding uses a six-step migration per moved user.",
+    "Instagram IDs use 41, 13, and 10 bits, with a shift of 23.",
+    "Notion ran about 100 PgBouncer instances with up to 6 connections per shard.",
+    "Notion's 2023 reshard meant about 3x more connections per database, so it sharded the pooler too.",
+    "Slack took about 3 years to put 99% of traffic on Vitess.",
+    "Etsy took about 5 years to move to Vitess.",
+    "Intercom needed months to shard one table."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 21,
+  "published": "2026-11-23",
+  "score": 7.6,
+  "scoredAt": "2026-11-25T01:08:11Z",
+  "summary": [
+   "The post follows a fictional marketplace that shards Postgres inside its application code by user_id modulo 4.",
+   "Moving to 8 shards sends half of all users to the wrong place and opens a race between deploys.",
+   "Order lookups without user_id force a choice between fan-out, UUIDs, embedded shard IDs, or a lookup table.",
+   "Hot customers, cross-shard store credit, per-shard schema changes, failover, and connection pools each add more custom code.",
+   "Slack, Etsy, and Intercom later moved to Vitess, and Slack needed about three years to move 99% of traffic.",
+   "The author advises starting on a sharding layer such as Vitess or Neki."
+  ],
+  "title": "Why you shouldn't do application-level sharding",
+  "topics": [
+   "sharding",
+   "postgres",
+   "distributed transactions",
+   "scaling"
+  ],
+  "url": "https://planetscale.com/blog/why-you-shouldnt-do-app-level-sharding",
+  "verdict": "Worth reading",
+  "why": [
+   "A product engineer sees each hidden cost of home-made sharding: resharding races, ID design, hot tenants, cross-shard writes, and failover.",
+   "The trade-off tables transfer to any distributed data design, but the ending is a pitch for PlanetScale's Neki."
+  ]
+ },
+ {
   "id": "slack-3721484e3a4b0de4",
   "company": "Slack",
   "deep": {
@@ -33398,6 +33714,173 @@
   "url": "https://www.uber.com/us/en/blog/ubers-journey-to-ray-on-kubernetes-ray-setup/",
   "verdict": "Worth reading",
   "why": "Describes a full job-management control plane for ML on Kubernetes, including ownership-based routing and cleanup of expensive GPU clusters. Good design material for platform engineers."
+ },
+ {
+  "id": "uber-f6e870b7ba66e348",
+  "company": "Uber",
+  "deep": {
+   "architecture": [
+    "A skill is a folder with a SKILL.md file, plus optional scripts and reference files.",
+    "Only the name and description (about 100 tokens) always load. The body loads on use, and extra files load on demand.",
+    "A central Git repository stores all skills, which gives review, ownership and history.",
+    "An internal CLI called aifx installs skills for Claude Code, Codex and OpenCode, and merges settings from six layers.",
+    "Agent hooks send OpenTelemetry events, which feed a dashboard in Skill Workshop.",
+    "Skill Workshop compiles a spec into the skill and its test prompts, then runs evals in clean sandboxes.",
+    "A find-skills skill lets agents discover and run skills, ranked by eval results and usage."
+   ],
+   "context": [
+    "Uber let any team publish agent skills, and the count passed 5,000 within a year.",
+    "Agents ran skills over 1 million times in one month, across several agent tools.",
+    "With that scale, the team needed to know which skills work, which cost too much, and which hurt.",
+    "Manual review could not keep up, and model changes could silently break older skills."
+   ],
+   "decisions": [
+    {
+     "choice": "Store skills in a Git repository",
+     "rejected": "",
+     "why": "Git already gives review, ownership and history, so no new registry is needed."
+    },
+    {
+     "choice": "Score trajectory separately from outcome",
+     "rejected": "Judging only the final answer",
+     "why": "A correct answer can hide wrong tool use, and the right path predicts reliability."
+    },
+    {
+     "choice": "Replace model steps with scripts and cheaper worker agents",
+     "rejected": "Keeping every step in the main model",
+     "why": "Scripts remove model turns and cheap workers return short summaries, which cuts cost."
+    },
+    {
+     "choice": "Run evals in clean sandboxes",
+     "rejected": "Running on author laptops",
+     "why": "Sandboxes reveal hidden dependencies that pass locally and fail elsewhere."
+    }
+   ],
+   "failures": [
+    "Evals remain part art and part science, and a 100% pass rate can hide missing changes.",
+    "LLM judges need human-annotated sets, and they can misjudge formatting against substance.",
+    "A deployment skill showed no cost drop in its first week after the worker-agent change.",
+    "Papercuts found a shared temp file that collided across sessions, and seconds sent where milliseconds were expected.",
+    "Rarely run, high-stakes workflows are still hard to evaluate."
+   ],
+   "glossary": [
+    {
+     "meaning": "A folder with instructions and optional scripts that an agent loads to do a task.",
+     "term": "Skill"
+    },
+    {
+     "meaning": "A test that removes one part of a system to see what changes.",
+     "term": "Ablation"
+    },
+    {
+     "meaning": "The sequence of tools and steps an agent used to reach its answer.",
+     "term": "Trajectory"
+    },
+    {
+     "meaning": "Model Context Protocol, a standard way for agents to call external tools.",
+     "term": "MCP"
+    },
+    {
+     "meaning": "A small friction or bug report filed by an agent during a skill run.",
+     "term": "Papercut"
+    }
+   ],
+   "lessons": [
+    "Treat prompts and skills like code: version them, lint them and test them in clean environments.",
+    "Test whether each piece of context helps by removing it and comparing results blind.",
+    "Measure cost per feature use, then move fixed steps into scripts.",
+    "Give agents a cheap way to report friction, and feed it into a fix loop."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Domain skills need one peer approval and a CI check.",
+      "Core skills have a team owner, and the platform team reviews every change.",
+      "About 100 always-on skills load for everyone.",
+      "Moving up a tier needs eval runs plus quality and usefulness checks."
+     ],
+     "name": "Three-tier marketplace"
+    },
+    {
+     "detail": [
+      "The linter checks for numbered steps with one goal each, concrete commands with checks, and an error-recovery table.",
+      "The eval mix is about 5% golden cases, 80% real prompts, and 15% written by the author.",
+      "Real prompts are graded on trajectory, meaning the right tools in the right order.",
+      "Clean-room runs expose hidden laptop dependencies such as file paths and cached documents."
+     ],
+     "name": "Eval suite and linter"
+    },
+    {
+     "detail": [
+      "The team replays real prompts with a skill, without it, or with part of it.",
+      "A blind judge picks the better answer.",
+      "Results carry 95% intervals and a noise band per skill.",
+      "They also test shorter skill text, because stronger models may need less guidance."
+     ],
+     "name": "Ablation tests"
+    },
+    {
+     "detail": [
+      "The system snapshots cumulative session cost before and after a skill call.",
+      "It subtracts the two values and averages them per day.",
+      "The figure includes the skill read, later turns and parallel tool calls."
+     ],
+     "name": "Per-invocation cost"
+    },
+    {
+     "detail": [
+      "Fixed flows run as scripts that call tools through a gateway, not as model-driven steps.",
+      "Installed MCP tool definitions cost 50,000 to 70,000 tokens across 100+ tools before any user input.",
+      "A 50-row query cost about 1.4M tokens through an installed tool server and about 900 in code mode.",
+      "Installing .mcp.json files inside skills and plugins is blocked."
+     ],
+     "name": "Code Mode"
+    },
+    {
+     "detail": [
+      "An always-on log-papercut skill lets agents report friction.",
+      "Each report states what the agent tried, expected, saw and suggests.",
+      "Reports group by skill, then go through triage, root cause, fix, eval, approval and regression checks."
+     ],
+     "name": "Papercut reports"
+    }
+   ],
+   "numbers": [
+    "Skills grew from 1 in October 2025 to more than 5,000.",
+    "Agents invoked skills over 1 million times in a month.",
+    "Warehouse skill won 87% of blind comparisons.",
+    "Without that skill, sessions made 13% more tool calls, had 6 times the tool errors, and ran 31% longer.",
+    "Tracing skill cost per call fell 46% after using worker agents.",
+    "Running a script at load time cut a search skill from four turns to three, and cost fell 32%.",
+    "Notification turns made about one third of spend in the top 20 sessions."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 16,
+  "published": "2026-11-23",
+  "score": 7.6,
+  "scoredAt": "2026-11-25T01:08:11Z",
+  "summary": [
+   "Uber grew its shared agent skill marketplace from one skill to more than 5,000 in about a year.",
+   "Agents invoked skills over 1 million times in one month.",
+   "The team stores skills in Git, groups them into three tiers, and installs them with one CLI for several agents.",
+   "Quality checks include a linter, eval suites graded on tool trajectory, and ablation tests that replay prompts with and without a skill.",
+   "One warehouse-query skill won 87% of blind comparisons, and cost work cut a tracing skill's cost per call by 46%.",
+   "Agents also file friction reports called papercuts, and teams fix hundreds of them."
+  ],
+  "title": "How Uber Evals 1 Million Agent Skill Invocations a Month",
+  "topics": [
+   "ai agents",
+   "evals",
+   "developer productivity",
+   "cost"
+  ],
+  "url": "https://www.uber.com/us/en/blog/optimizing-ubers-agent-skills/",
+  "verdict": "Worth reading",
+  "why": [
+   "Shows how a large company tests, measures and cuts the cost of AI agent skills with real numbers.",
+   "Useful ideas include ablation tests, trajectory grading and replacing model steps with scripts, though the setup is Uber-specific."
+  ]
  },
  {
   "id": "aws-0a3482c0359bec73",
@@ -41956,6 +42439,144 @@
   "url": "https://linear.app/now/linear-agent-bug-fix",
   "verdict": "Worth reading",
   "why": "A candid account of which bugs an agent can fix and which it cannot, with a confidence gate to cut bad pull requests. Helpful for anyone who wires monitoring alerts to coding agents."
+ },
+ {
+  "id": "aws-62598cad61e434bd",
+  "company": "AWS",
+  "deep": {
+   "architecture": [
+    "The build pipeline makes a hardened machine image and computes expected measurements offline.",
+    "A separate Amazon team runs a transparency service that archives each approved artifact and publishes expected values to Sigstore Rekor.",
+    "At boot, an instance records its state in NitroTPM and asks AWS Private CA for a TLS certificate.",
+    "The certificate embeds the signed attestation document and the transparency proof.",
+    "The app connects over TLS, checks the proof, and sends a short-lived key only on a match.",
+    "Application servers and Redis key stores hold keys in memory, while RDS, ElastiCache and S3 hold ciphertext.",
+    "Inference servers never get keys and have no client certificates."
+   ],
+   "context": [
+    "Bee records talk about health, money and family.",
+    "The goal is that Bee engineers, other Amazon staff and AWS operators cannot read it.",
+    "Bee controls the first two groups with its own rules.",
+    "The Nitro System covers AWS operators.",
+    "Attestation cannot see network paths or account permission changes, so extra controls are needed."
+   ],
+   "decisions": [
+    {
+     "choice": "Add PCR14 for containers and model weights",
+     "rejected": "Trusting the OS image alone",
+     "why": "Containers and models can change without changing the image, so the image proof is not enough."
+    },
+    {
+     "choice": "Use attestation as the main control and SCPs as defense in depth",
+     "rejected": "",
+     "why": "Policies can be changed by account owners, but a hardware-signed proof cannot be forged."
+    },
+    {
+     "choice": "Keep inference servers key-free",
+     "rejected": "",
+     "why": "Model hosts then cannot read stored data."
+    }
+   ],
+   "failures": [
+    "Attestation cannot see network reachability or permission changes.",
+    "A swapped artifact goes unseen if the manifest is incomplete.",
+    "The design depends on correct client code.",
+    "The post says two different things about when Lambda sees plaintext.",
+    "It does not explain key recovery after device loss or debugging without a shell."
+   ],
+   "glossary": [
+    {
+     "meaning": "A TPM register that holds a hash of measured boot state.",
+     "term": "PCR"
+    },
+    {
+     "meaning": "A signed statement of what software an instance runs.",
+     "term": "Attestation document"
+    },
+    {
+     "meaning": "A policy that limits what an AWS account may do.",
+     "term": "SCP"
+    },
+    {
+     "meaning": "A public log of signed software records.",
+     "term": "Sigstore Rekor"
+    }
+   ],
+   "lessons": [
+    "Tie key release to proof of running code, not to network location.",
+    "Measure containers and models too, not only the OS image.",
+    "Let a separate team run the transparency log.",
+    "Close attestation gaps with network and account controls."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "PCR4, PCR7 and PCR12 describe the OS and boot state.",
+      "Bee computes them offline from the kernel image and Secure Boot setup.",
+      "So the expected values exist before launch."
+     ],
+     "name": "Measured boot"
+    },
+    {
+     "detail": [
+      "A custom tool runs before any container starts.",
+      "It resolves each container to its immutable ECR digest and reads each S3 artifact checksum.",
+      "It hashes the manifest, digests and checksums into one value.",
+      "It extends PCR14 with that value before the attestation document is requested.",
+      "One signed document then covers the OS and the workload."
+     ],
+     "name": "Workload measurement"
+    },
+    {
+     "detail": [
+      "The app holds trusted roots, including the AWS Nitro root.",
+      "It checks the attestation and the transparency log offline.",
+      "On a mismatch it refuses to connect and shares no keys."
+     ],
+     "name": "Client verification"
+    },
+    {
+     "detail": [
+      "Images have no SSH, SSM or shell, and the root filesystem is read-only.",
+      "Local storage uses an in-memory key.",
+      "Teams replace instances instead of rebooting them.",
+      "Subnets have no internet egress and use VPC endpoints only."
+     ],
+     "name": "Hardened instances"
+    }
+   ],
+   "numbers": [
+    "Keys expire after 7 days without user activity.",
+    "Four PCRs matter: 4, 7, 12 and 14.",
+    "Redis persistence is off, so keys exist only in memory."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 10,
+  "published": "2026-11-20",
+  "score": 7,
+  "scoredAt": "2026-11-25T01:08:11Z",
+  "summary": [
+   "Bee is a wearable AI that records private conversations, so no operator may read user data.",
+   "The design uses EC2 instance attestation and releases keys only to servers that prove their software state.",
+   "The phone app checks the proof offline against the Nitro root and a public transparency log.",
+   "Keys live only in server memory, and databases and storage hold only ciphertext.",
+   "Network isolation and organization policies cover what attestation cannot see.",
+   "The post defers the full key hierarchy to a separate whitepaper."
+  ],
+  "title": "How Bee implemented zero operator access for personal AI on AWS",
+  "topics": [
+   "security",
+   "attestation",
+   "encryption",
+   "ec2"
+  ],
+  "url": "https://aws.amazon.com/blogs/architecture/how-bee-implemented-zero-operator-access-for-personal-ai-on-aws/",
+  "verdict": "Worth reading",
+  "why": [
+   "It shows how to bind key release to proof of what code runs on a server.",
+   "The attestation, build and network ideas apply to any product that holds sensitive user data."
+  ]
  },
  {
   "id": "aws-a4756dd34ecc1101",
@@ -55683,6 +56304,109 @@
   ]
  },
  {
+  "id": "cloudflare-9f50a7fbeba1dd18",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "Flamingo already runs hundreds of millions of tests a day against the edge.",
+    "A probe writes a TXT record that holds the current timestamp.",
+    "Every data center queries it from three authoritative IPs and from 1.1.1.1.",
+    "Results flow into SLIs, SLOs and burn rates, which can guide release decisions."
+   ],
+   "context": [
+    "A bug in a DNS publishing service left some record changes unpublished for hours.",
+    "Health checks stayed green, yet new hostnames resolved slowly and certificates could not be issued.",
+    "DNS failures are slow and partial, so unit tests and dashboards missed this one."
+   ],
+   "decisions": [
+    {
+     "choice": "Reuse Flamingo for DNS probes",
+     "rejected": "A separate probing service",
+     "why": "Scheduling and reporting already exist."
+    },
+    {
+     "choice": "Use a declarative test format",
+     "rejected": "General-purpose test code",
+     "why": "Failures then point to the system and not to the test."
+    }
+   ],
+   "failures": [
+    "The bug lasted hours and no health signal showed it.",
+    "The post gives no false-positive rate and does not explain the two limits."
+   ],
+   "glossary": [
+    {
+     "meaning": "Cloudflare's Rust framework for end-to-end tests.",
+     "term": "Flamingo"
+    },
+    {
+     "meaning": "The speed at which a service uses its error budget.",
+     "term": "Burn rate"
+    }
+   ],
+   "lessons": [
+    "Test the user-visible result, not only service health.",
+    "Write a known value, then read it back through the real path.",
+    "Tie probes to SLOs so release tools can act on them."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "A test step is an action, and a module runs it.",
+      "An Action enum has Query for HTTP and DnsQuery for DNS.",
+      "A lookup table maps each action to an async handler."
+     ],
+     "name": "Action modules"
+    },
+    {
+     "detail": [
+      "Tests use a small declarative format, not general code.",
+      "A DNS test checks NOERROR, the authoritative flag and a fresh timestamp."
+     ],
+     "name": "Test format"
+    },
+    {
+     "detail": [
+      "Burn rate shows how fast the error budget is spent.",
+      "Ten percent gone in three days means a slow fault, and in one hour an incident."
+     ],
+     "name": "Burn rate"
+    }
+   ],
+   "numbers": [
+    "Hundreds of millions of tests run each day.",
+    "Freshness limit is 90 seconds for authoritative servers.",
+    "Freshness limit is 600 seconds for 1.1.1.1."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 7,
+  "published": "2026-11-23",
+  "score": 6.2,
+  "scoredAt": "2026-11-25T01:08:11Z",
+  "summary": [
+   "A release of Cloudflare's DNS record publishing service had a scheduling bug.",
+   "Some record changes stayed unpublished for hours, while the service still reported healthy.",
+   "The team extended Flamingo, its Rust end-to-end test framework, with a DNS module.",
+   "Probes write a timestamped TXT record, then read it back from three authoritative servers and 1.1.1.1.",
+   "Freshness limits are 90 seconds for authoritative servers and 600 seconds for the resolver.",
+   "Results feed SLIs, SLOs and burn rates, which can later stop a rollout."
+  ],
+  "title": "Probing DNS at Cloudflare",
+  "topics": [
+   "testing",
+   "dns",
+   "slo",
+   "observability"
+  ],
+  "url": "https://blog.cloudflare.com/probing-dns-at-cloudflare/",
+  "verdict": "Skim",
+  "why": [
+   "It shows how to turn a hidden, slow failure into a measurable signal with synthetic probes and burn rates.",
+   "Numbers are thin: no probe counts, latencies or incident duration, so treat it as a design sketch."
+  ]
+ },
+ {
   "id": "cloudflare-ea6bcd3b02156447",
   "brief": {
    "approach": [
@@ -65918,6 +66642,113 @@
   "why": "Accessible components do not make accessible screens. Annotating only per-use details saves handoff effort. Narrow, with no results."
  },
  {
+  "id": "aws-a8ab4d23dc626fd2",
+  "company": "AWS",
+  "deep": {
+   "architecture": [
+    "The post proposes a pattern, not a built system.",
+    "Agents test plans, user stories and architecture before any code exists.",
+    "Agents then review pull requests and attack copies of real environments.",
+    "A block mechanism, like an Andon cord, stops known defects from shipping.",
+    "Amazon names two internal tools for this work, Autonomous Threat Analysis and AWS Continuum."
+   ],
+   "context": [
+    "The post is a yearly forecast, not a description of one system.",
+    "Its strongest argument is that agents remove the time and skill limits that once slowed attackers.",
+    "Past examples show the gap: WannaCry used a flaw 59 days after a patch existed."
+   ],
+   "decisions": [
+    {
+     "choice": "Treat data location, key ownership and model choice as design requirements",
+     "rejected": "Isolating every workload by default",
+     "why": "Full isolation costs money and blocks new features. Teams should trade it against cost, speed and availability."
+    },
+    {
+     "choice": "Run adversarial agents at every development stage",
+     "rejected": "",
+     "why": "Attack cost is now low, so late-only testing leaves gaps."
+    }
+   ],
+   "failures": [
+    "Several figures lack method, such as the power comparison with GPU racks and the claim about PHP reach.",
+    "The cure and brain-interface forecasts are opinion.",
+    "Many examples come from AWS or Amazon products."
+   ],
+   "glossary": [
+    {
+     "meaning": "A switch that stops the line when a defect appears.",
+     "term": "Andon cord"
+    },
+    {
+     "meaning": "Hardware that copies how brains store and process data together.",
+     "term": "Neuromorphic"
+    },
+    {
+     "meaning": "Control over where data lives and who holds the keys.",
+     "term": "Sovereignty"
+    }
+   ],
+   "lessons": [
+    "Run attack-style tests on your own design documents, not only on finished code.",
+    "Write sovereignty and availability targets down early, because they change cost.",
+    "Treat per-case attack cost as a number to track.",
+    "Read vendor claims with care when the author sells the product."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Autonomous Threat Analysis pairs attacker agents with defender agents.",
+      "The attackers search for exploitable paths in a test copy of a system.",
+      "The defenders propose and check fixes.",
+      "The post gives no detail on scoring or scheduling."
+     ],
+     "name": "Attacker and defender agents"
+    },
+    {
+     "detail": [
+      "The post suggests ranking memories by importance and compressing old records.",
+      "A periodic pass consolidates and forgets items.",
+      "This avoids searching the full history before each action."
+     ],
+     "name": "Agent memory"
+    }
+   ],
+   "numbers": [
+    "1,000 agents ran against OpenBSD for under $20,000.",
+    "The run that found the 27-year-old TCP flaw cost under $50.",
+    "Microsoft reported 182 Linux kernel crash findings, at 21.5 minutes and $3.61 each.",
+    "Mozilla fixed 423 security bugs in April, against about 20 to 30 in a normal 2025 month.",
+    "A CL1 neuron unit draws 25 to 30 W; a 30-unit rack draws under 1 kW.",
+    "A non-invasive brain study reached 61% word accuracy."
+   ]
+  },
+  "level": "Intro",
+  "minutes": 16,
+  "published": "2026-11-24",
+  "score": 4.5,
+  "scoredAt": "2026-11-25T01:08:11Z",
+  "summary": [
+   "Werner Vogels lists five predictions for 2027 and later.",
+   "He expects brain-inspired computing, because moving data between memory and processor wastes energy.",
+   "He says AI agents make vulnerability search cheap, so every team must test its own systems with attacker agents.",
+   "One cited run used 1,000 agents on OpenBSD for under $20,000 and found a 27-year-old flaw.",
+   "He also covers data sovereignty as a design requirement, AI-assisted drug discovery, and non-invasive brain interfaces.",
+   "Most claims are forecasts, and some figures have no stated method."
+  ],
+  "title": "Tech predictions for 2027 and beyond",
+  "topics": [
+   "security",
+   "ai agents",
+   "predictions"
+  ],
+  "url": "https://www.allthingsdistributed.com/2026/11/tech-predictions-for-2027-and-beyond.html",
+  "verdict": "Skip",
+  "why": [
+   "This is mostly an opinion essay with five broad predictions.",
+   "Only the section on agent-driven security testing has numbers and ideas a product engineer can use."
+  ]
+ },
+ {
   "id": "meta-1c8cc3b51fa18234",
   "company": "Meta",
   "deep": {
@@ -67694,6 +68525,199 @@
   "why": "A short announcement that the code is now open. It names the Rust parts used, but gives no benchmarks or design trade-offs, so engineers learn little."
  },
  {
+  "id": "cloudflare-170ba12c1bada862",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "A dashboard toggle or an API call creates a default AI Search instance for the zone.",
+    "The instance indexes the site and serves a search path under the well-known directory.",
+    "Bot management, AI Crawl Control and WAF rules still control access to that path."
+   ],
+   "context": [
+    "Before this launch, a site owner had to set up an AI Search instance and connect it by hand.",
+    "Cloudflare wants agents to search a site directly instead of crawling many pages."
+   ],
+   "decisions": [
+    {
+     "choice": "Return retrieved excerpts instead of a generated answer",
+     "rejected": "",
+     "why": "The agent keeps control of reasoning, and the site does not pay for generation on each query."
+    }
+   ],
+   "failures": [
+    "The post does not describe chunking, embeddings, ranking or index freshness.",
+    "It gives no latency, cost or scale figures."
+   ],
+   "glossary": [
+    {
+     "meaning": "A new HTTP method that sends a request body but stays safe and idempotent like GET.",
+     "term": "HTTP QUERY"
+    },
+    {
+     "meaning": "The Cloudflare managed product that indexes content and serves retrieval queries.",
+     "term": "AI Search"
+    }
+   ],
+   "lessons": [
+    "A well-known path plus page metadata is a cheap way to make a feature discoverable by machines.",
+    "Returning raw retrieved content keeps a search API simple and lets the client decide what to do."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Each page gets agent meta tags that name the endpoint, the GET method and the documentation.",
+      "A request that asks for Markdown gets the same data as YAML front matter."
+     ],
+     "name": "Discovery"
+    },
+    {
+     "detail": [
+      "The agent sends keywords or a natural language question in a q parameter.",
+      "The response holds retrieved Markdown excerpts with scores, and no generated answer.",
+      "The QUERY method carries the query in a body and stays safe and idempotent."
+     ],
+     "name": "Query handling"
+    }
+   ],
+   "numbers": [
+    "The QUERY method became an IETF Proposed Standard in June 2026.",
+    "undici supports QUERY from version 8.6.0.",
+    "A demo agent found the endpoint and answered in a few seconds."
+   ]
+  },
+  "level": "Intro",
+  "minutes": 5,
+  "published": "2026-11-25",
+  "score": 3.6,
+  "scoredAt": "2026-11-26T01:05:17Z",
+  "summary": [
+   "Cloudflare launched Search for Agents, a toggle that adds a search endpoint to a website.",
+   "The toggle creates an AI Search instance and indexes the site content.",
+   "Agents find the endpoint through agent meta tags or through front matter in Markdown responses.",
+   "Agents send a query to a well-known search path and get Markdown excerpts with relevance scores.",
+   "The endpoint also accepts the new HTTP QUERY method with a plain text or JSON body.",
+   "The post gives no detail about indexing, ranking or latency."
+  ],
+  "title": "Introducing Search for Agents",
+  "topics": [
+   "product launch",
+   "ai agents",
+   "search",
+   "http"
+  ],
+  "url": "https://blog.cloudflare.com/search-for-agents/",
+  "verdict": "Skip",
+  "why": "This is a product launch for a hosted site search endpoint for AI agents. It has a little on discovery metadata and the HTTP QUERY method, but almost nothing on how the index works."
+ },
+ {
+  "id": "cloudflare-7066f202a884aec0",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "A request reaches the Cloudflare WAF, where managed rules match and an optional ML score runs.",
+    "Requests then reach PHP, which writes the session file at request end.",
+    "An interruption leaves a file with new data followed by the tail of old data.",
+    "The next request reads and deserializes that file inside PHP, outside WAF view."
+   ],
+   "context": [
+    "PHP stores sessions as files and deserializes them on session_start.",
+    "The new flaw has a CVSS 4.0 score of 9.2.",
+    "It shipped in PHP 8.2.36, 8.3.37, 8.4.28, 8.5.13 and 8.6.0 with 16 other fixes."
+   ],
+   "decisions": [
+    {
+     "choice": "Start new rules in Log mode",
+     "rejected": "Block by default",
+     "why": "The patterns may match legitimate traffic, so teams review events first."
+    },
+    {
+     "choice": "Recommend upgrading with interim settings",
+     "rejected": "Config changes alone",
+     "why": "Settings like disabling upload progress reduce exposure but do not fix the flaws."
+    }
+   ],
+   "failures": [
+    "The WAF cannot stop the deserialization read inside PHP.",
+    "Session data from databases or queues may never cross the WAF.",
+    "Bypass traffic and exposed PHP-FPM listeners stay unprotected.",
+    "The status of the chained memory bug is unclear."
+   ],
+   "glossary": [
+    {
+     "meaning": "Existing classes whose methods combine to run attacker-chosen actions during deserialization.",
+     "term": "Gadget chain"
+    },
+    {
+     "meaning": "A US catalog of vulnerabilities known to be exploited.",
+     "term": "CISA KEV"
+    }
+   ],
+   "lessons": [
+    "Map which of your inputs never cross the edge.",
+    "Run new blocking rules in log mode first.",
+    "Check that explicit config does not override new safe defaults.",
+    "Verify the serving version after upgrades."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Attackers place controlled data in a session through upload progress or large user strings.",
+      "They then interrupt a later write.",
+      "Exploitation also needs a gadget chain in the application.",
+      "depthfirst reportedly avoided that need with an undisclosed memory bug."
+     ],
+     "name": "Mixed session file"
+    },
+    {
+     "detail": [
+      "Rule 6, PHP Remote Code Execution Attack, covers four CVEs and blocks by default.",
+      "Emergency rules shipped on October 21, 2026.",
+      "Three new paid rules for PHP-FPM and SOAP start in Log mode."
+     ],
+     "name": "Rule rollout"
+    },
+    {
+     "detail": [
+      "A machine-learning score rates requests for attack payloads.",
+      "It helps against shell, eval and reverse-shell traffic after a first exploit.",
+      "It is weak on its own for serialized objects."
+     ],
+     "name": "Attack score"
+    }
+   ],
+   "numbers": [
+    "CVSS 4.0 score 9.2.",
+    "17 vulnerabilities in total.",
+    "None listed in CISA KEV as of November 19.",
+    "Four critical flaws have no WAF rule.",
+    "Attack score rule threshold 20 or less on Enterprise."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 9,
+  "published": "2026-11-20",
+  "score": 3.6,
+  "scoredAt": "2026-11-22T01:06:07Z",
+  "summary": [
+   "depthfirst disclosed phpAfterShell, a flaw in the default PHP file session handler, on November 19, 2026.",
+   "An interrupted session write leaves new and old data mixed in one file.",
+   "The next request deserializes that mix, so attacker data can inject objects and lead to code execution.",
+   "PHP fixed it the same day and also fixed 16 other bugs, six of them critical.",
+   "Cloudflare's existing PHP rule blocks known patterns on all plans, and three paid-plan rules start in Log mode.",
+   "The post lists what the WAF cannot see and gives a five-step upgrade checklist."
+  ],
+  "title": "How Cloudflare WAF protects against phpAfterShell (CVE-2026-126714)",
+  "topics": [
+   "security",
+   "php",
+   "waf",
+   "deserialization"
+  ],
+  "url": "https://blog.cloudflare.com/phpaftershell-waf-protection/",
+  "verdict": "Skip",
+  "why": "This is a product-focused advisory with rule IDs and a checklist. The interrupted session write idea and the honest list of WAF blind spots are the useful parts."
+ },
+ {
   "id": "slack-4ee80905098ba972",
   "company": "Slack",
   "deep": {
@@ -67949,6 +68973,105 @@
   "url": "https://blog.cloudflare.com/open-clairic/",
   "verdict": "Skip",
   "why": "This is mostly a model release with self-reported benchmarks. A product engineer learns little about low-latency extraction serving."
+ },
+ {
+  "id": "cloudflare-f93ea93941f60201",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "A client sends a multipart POST with a _method part in a legacy charset.",
+    "Rack MethodOverride uppercases that value during routing, before any application or login code runs.",
+    "Cloudflare managed rules inspect the request first and block matching payloads.",
+    "An optional machine-learning attack score adds a second layer for variants and later-stage payloads."
+   ],
+   "context": [
+    "A heap overflow in Ruby case conversion was disclosed with fixes in Ruby 3.3.14, 3.4.13 and 4.0.10.",
+    "The flaw dates back to Ruby 2.4.0, and Ruby 3.2 and older get no fix.",
+    "Many self-hosted products bundle Ruby, so patching depends on vendor releases."
+   ],
+   "decisions": [
+    {
+     "choice": "Ship Block-by-default WAF rules",
+     "rejected": "",
+     "why": "The exploit shape is narrow, and public proof of concept code is expected within about a week."
+    },
+    {
+     "choice": "Present the WAF as a compensating control",
+     "rejected": "Relying on the WAF alone",
+     "why": "Traffic that skips Cloudflare and non-HTTP inputs can still reach the bug."
+    }
+   ],
+   "failures": [
+    "Direct-to-origin requests and internal service calls never cross the WAF.",
+    "Email, file imports, queues and jobs can reach the same code without HTTP inspection.",
+    "Five regex flaws need attacker-supplied patterns and have no stated WAF coverage."
+   ],
+   "glossary": [
+    {
+     "meaning": "A write past the end of a memory buffer on the heap.",
+     "term": "Heap overflow"
+    },
+    {
+     "meaning": "Rack middleware that turns a POST _method value into PUT, PATCH or DELETE.",
+     "term": "MethodOverride"
+    }
+   ],
+   "lessons": [
+    "Treat a WAF rule as a short bridge while you patch.",
+    "List every runtime that bundles your language, including vendor images.",
+    "Restart workers and rebuild containers after a runtime upgrade.",
+    "Lock origins with Tunnel or Authenticated Origin Pulls."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "In 14 single-byte encodings, uppercase of the sharp s becomes two bytes.",
+      "Ruby reserves only one byte of output space for it.",
+      "About 21 such characters overflow the buffer by one byte.",
+      "That byte can corrupt a nearby heap object or allocator data."
+     ],
+     "name": "Buffer overflow"
+    },
+    {
+     "detail": [
+      "Two rules exist, one for the heap overflow and one for a related integer overflow.",
+      "Free plans run them automatically.",
+      "Paid plans run them only where the managed ruleset is deployed and not overridden."
+     ],
+     "name": "Rule deployment"
+    }
+   ],
+   "numbers": [
+    "1 byte of overflow.",
+    "21 sharp s characters trigger it.",
+    "14 affected encodings.",
+    "6 more memory-safety flaws fixed in the same release.",
+    "Attack score rule threshold: rce score of 20 or less."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 7,
+  "published": "2026-11-20",
+  "score": 3.4,
+  "scoredAt": "2026-11-22T01:06:07Z",
+  "summary": [
+   "Ruby disclosed a heap buffer overflow in its string case conversion on November 19, 2026.",
+   "The bug appears when single-byte encodings change the German sharp s into two characters.",
+   "Default Rails and classic Sinatra apps reach the bug before login through the _method override parameter.",
+   "Cloudflare added two Block-by-default managed rules to its Free and paid rulesets.",
+   "The post says a WAF only compensates and that upgrading Ruby is the real fix.",
+   "It also lists blind spots such as direct-to-origin traffic and non-HTTP inputs."
+  ],
+  "title": "How Cloudflare WAF protects against ruby2shell (CVE-2026-132825)",
+  "topics": [
+   "security",
+   "ruby",
+   "waf",
+   "memory safety"
+  ],
+  "url": "https://blog.cloudflare.com/ruby2shell-waf-protection/",
+  "verdict": "Skip",
+  "why": "This is a vendor security advisory about one Ruby bug and one product's rules. The bug mechanism and the limits of a WAF as a stopgap are the only parts that transfer."
  },
  {
   "id": "github-33ebd212e60e1bf5",
