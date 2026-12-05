@@ -10954,6 +10954,134 @@
   "why": "A concrete case of doing less work on a hot path, by decoding only what each operation needs. The ideas apply to any proxy or gateway."
  },
  {
+  "id": "planetscale-578d1335f4e6a6b9",
+  "company": "PlanetScale",
+  "deep": {
+   "architecture": [
+    "Each test query runs on vanilla Postgres and on Neki.",
+    "The test compares rows and errors, and allows unordered output and nondeterministic values.",
+    "For each query, a search sets fake statistics through a backdoor to produce many plans.",
+    "Each plan runs on the real code path and must match Postgres.",
+    "The same query runs under two shard topologies and four protocol modes."
+   ],
+   "context": [
+    "Neki shards Postgres, and clients must see the same results as plain Postgres.",
+    "Wrong results are worse than crashes, because users may not notice them.",
+    "A distributed planner picks different plans as data grows, so one hand-written test covers only one plan."
+   ],
+   "decisions": [
+    {
+     "choice": "Use vanilla Postgres as the oracle",
+     "rejected": "Hand-written expected results",
+     "why": "Postgres already defines correct behavior, and it scales to any query."
+    },
+    {
+     "choice": "Test a deliberately poor shard layout",
+     "rejected": "Only the realistic user_id layout",
+     "why": "The realistic layout left router join code too little exercised to trust."
+    },
+    {
+     "choice": "Run both deep and fast planners",
+     "rejected": "",
+     "why": "They produce different plans, and all plans must give the same answer."
+    }
+   ],
+   "failures": [
+    "A CTE using random() should be evaluated once, as Postgres does.",
+    "Some nested loop plans evaluated it repeatedly and returned false instead of true.",
+    "A user could see this only after table growth changed the plan.",
+    "Search is not exhaustive and depends on budget and repeated runs."
+   ],
+   "glossary": [
+    {
+     "meaning": "A trusted system whose output defines the correct answer.",
+     "term": "Oracle"
+    },
+    {
+     "meaning": "A different execution plan produced for the same query under other statistics.",
+     "term": "Plan variant"
+    },
+    {
+     "meaning": "A named subquery defined with WITH.",
+     "term": "CTE"
+    }
+   ],
+   "lessons": [
+    "Use a trusted reference system as an oracle when correct output is hard to write.",
+    "Test across the internal choices that change with data, not only inputs.",
+    "Deliberately bad configurations exercise code that good ones skip."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The planner is a pure function of statistics, query and topology.",
+      "The search sweeps statistics, then bisects where two points give different plans.",
+      "A time budget limits the search, and random start points widen coverage over repeated runs.",
+      "Each plan stores the statistics that produced it."
+     ],
+     "name": "Plan variant search"
+    },
+    {
+     "detail": [
+      "A hook sets planner statistics directly.",
+      "Other production code stays unchanged.",
+      "Results must agree even when the fake statistics are far from real data."
+     ],
+     "name": "Statistics backdoor"
+    },
+    {
+     "detail": [
+      "The realistic layout shards on user_id, so joins push down to shards.",
+      "The poor layout shards eligible tables by primary key.",
+      "This forces router-side joins, which the realistic layout rarely uses."
+     ],
+     "name": "Topology variants"
+    },
+    {
+     "detail": [
+      "Tests run simple protocol, extended with untyped parameters, and extended with declared types.",
+      "A hash picks text, binary or mixed result formats per column.",
+      "Router-computed values like count(*) need correct encoding, such as eight big-endian bytes in binary."
+     ],
+     "name": "Protocol modes"
+    }
+   ],
+   "numbers": [
+    "TPC-H Q8 gave over 4,000 plan variants, over 1,000 truly distinct.",
+    "The example query had 18 plans, but 9 in a two-dimension view.",
+    "About 9,800 queries run across schemas, topologies and datasets.",
+    "One CI run executed 37,000 plan variants.",
+    "The fuzzer found more than 70 bugs since March."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 10,
+  "published": "2026-12-02",
+  "score": 8.4,
+  "scoredAt": "2026-12-03T01:06:19Z",
+  "summary": [
+   "PlanetScale tests Neki, its sharded Postgres, by sending each query to Neki and to plain Postgres.",
+   "Any difference in rows or errors counts as a bug, so no one writes expected results by hand.",
+   "The team varies table statistics to force the query planner to produce many different plans for one query.",
+   "TPC-H Q8 alone gave more than 4,000 plan variants.",
+   "The team also tests two shard layouts and four client protocol modes.",
+   "One CI run executed 37,000 plan variants, and the fuzzer found more than 70 bugs since March."
+  ],
+  "title": "What would Postgres do?",
+  "topics": [
+   "testing",
+   "databases",
+   "sharding",
+   "query planning"
+  ],
+  "url": "https://planetscale.com/blog/what-would-postgres-do",
+  "verdict": "Worth reading",
+  "why": [
+   "Shows how to test a complex system without hand-written expected results, by using a trusted reference as the oracle.",
+   "Engineers learn how to explore planner variants, topologies and protocol modes to find silent wrong-result bugs."
+  ]
+ },
+ {
   "id": "planetscale-d7f4e7522dae6519",
   "company": "PlanetScale",
   "deep": {
@@ -11182,6 +11310,143 @@
   "url": "https://planetscale.com/blog/postgresql-mvcc",
   "verdict": "Worth reading",
   "why": "Shows how Postgres stores row versions and decides visibility. It also explains why one idle transaction stops cleanup, which helps you debug bloat."
+ },
+ {
+  "id": "uber-009117fec3cddeb9",
+  "company": "Uber",
+  "deep": {
+   "architecture": [
+    "Muttloader tests one service at a time in production.",
+    "It reuses traffic drains in Muttley, Uber's service mesh load balancer, to move requests away from some instances.",
+    "The remaining instances then carry more load, as they would in a real failover.",
+    "An eligibility check runs first and rejects services that cannot give a clean test.",
+    "A PID controller then shifts traffic in steps until CPU reaches the target.",
+    "A health monitor watches many signals and stops the test when any signal degrades.",
+    "Each shift has an expiry time, and a separate system pages people if a shift outlives it."
+   ],
+   "context": [
+    "Uber runs traffic from two regions, DCA and PHX, each with several zones.",
+    "In October 2020 a database cluster for Delivery orders failed in one region.",
+    "The regional failover then overloaded the other region and caused a second outage.",
+    "Company-wide drills need heavy coordination, miss peak traffic, and one weak service can stop them."
+   ],
+   "decisions": [
+    {
+     "choice": "Test real services with real traffic in production",
+     "rejected": "Staging with synthetic load, or replayed traffic",
+     "why": "Staging drifts from production and misses cache and user patterns. Replayed writes can cause side effects."
+    },
+    {
+     "choice": "Test one service at a time",
+     "rejected": "Only company-wide drills",
+     "why": "Single-service tests run often and need little coordination. Drills stay rare and can fail on one weak service."
+    },
+    {
+     "choice": "Abort on tighter alert thresholds",
+     "rejected": "",
+     "why": "This stops damage before users or on-call engineers feel it."
+    }
+   ],
+   "failures": [
+    "Stateful systems need requests to reach specific nodes, so shifting traffic does not work for them.",
+    "Teams test them only through stateless front ends.",
+    "Alerts can fire without a clear cause, so noisy alerts can abort tests wrongly.",
+    "Zones may use different hardware, so the system finds the slowest zone to test."
+   ],
+   "glossary": [
+    {
+     "meaning": "Moving traffic from a failed region or zone to a healthy one.",
+     "term": "Failover"
+    },
+    {
+     "meaning": "Removing requests from some instances so the rest carry more load.",
+     "term": "Traffic drain"
+    },
+    {
+     "meaning": "A feedback loop that adjusts an output from the gap to a target.",
+     "term": "PID controller"
+    }
+   ],
+   "lessons": [
+    "Test failover on small pieces often instead of relying on rare full drills.",
+    "Build the abort path before the load path.",
+    "Pick stop signals that move early, such as queue latency.",
+    "Good alerts decide whether automated tests succeed, so fix noisy alerts first."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Each iteration measures the gap between current and target load, usually CPU use.",
+      "The controller outputs a percentage of traffic to move.",
+      "After the target is reached, it makes small changes to hold the level while organic traffic varies.",
+      "The P and D terms use low fixed values to avoid overshoot.",
+      "The I term comes from service capacity and the ratio of requests per second to CPU, measured before the test."
+     ],
+     "name": "PID traffic shifter"
+    },
+    {
+     "detail": [
+      "Step duration sets how often the controller runs, so it sets how aggressive the test is.",
+      "Soak duration sets how long the target load must hold.",
+      "A long soak exposes slow problems such as file descriptor leaks.",
+      "A step limit caps the iterations before the test gives up."
+     ],
+     "name": "Test knobs"
+    },
+    {
+     "detail": [
+      "It runs just before each test.",
+      "It checks that capacity exists in several zones and regions.",
+      "It checks that traffic is high, steady, and low in volatility.",
+      "It checks that topology allows fast redirection and that CPU scales predictably with request rate.",
+      "Services that fail are skipped by design."
+     ],
+     "name": "Eligibility validator"
+    },
+    {
+     "detail": [
+      "It watches hundreds of signals chosen from tens of thousands of past runs.",
+      "It uses each service's high-priority alerts with tighter thresholds, so tests stop before on-call engineers get paged.",
+      "Request queue latency is the main stop signal because it rises before response latency.",
+      "CPU and memory use static limits, and response latency uses a baseline taken before the test."
+     ],
+     "name": "Health monitor"
+    }
+   ],
+   "numbers": [
+    "In October 2020 about half of Delivery orders went unassigned for hours.",
+    "The team ran tens of thousands of unsupervised tests over five years.",
+    "Muttloader now runs about 2,000 tests a month on close to 500 services.",
+    "Late 2025 tests found 39 critical services that could not handle holiday failover load.",
+    "Tests helped return over 125,000 CPU cores since 2025."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 12,
+  "published": "2026-12-03",
+  "score": 8.4,
+  "scoredAt": "2026-12-05T01:07:16Z",
+  "summary": [
+   "Uber built Muttloader to load test single services in production.",
+   "A 2020 regional failover overloaded the second region and caused another outage.",
+   "Muttloader drains traffic from some instances so the rest see failover-level load.",
+   "A PID controller moves traffic in steps until CPU reaches the target.",
+   "A health monitor aborts tests on early signals such as queue latency.",
+   "It runs about 2,000 tests a month and found 39 critical services short on capacity."
+  ],
+  "title": "How Uber Validates Failover Resilience In Production",
+  "topics": [
+   "reliability",
+   "failover",
+   "load testing",
+   "production"
+  ],
+  "url": "https://www.uber.com/us/en/blog/validating-production-failovers/",
+  "verdict": "Worth reading",
+  "why": [
+   "A product engineer learns how to test capacity in production safely, with early abort signals and eligibility checks.",
+   "The failure modes and accepted limits transfer to any multi-region service."
+  ]
  },
  {
   "id": "uber-691ddd0d2df3d758",
@@ -13837,6 +14102,177 @@
   "url": "https://www.allthingsdistributed.com/2026/08/on-building-scalable-control-planes.html",
   "verdict": "Worth reading",
   "why": "An engineer who built EC2 and DSQL control planes describes the steps from one MySQL primary to sharded cells and then to a scalable database. It explains why control planes need strong consistency and automatic sharding."
+ },
+ {
+  "id": "canva-e5132dd9824ce682",
+  "company": "Canva",
+  "deep": {
+   "architecture": [
+    "The model is Qwen3.5-4B with a vision encoder, fine-tuned with LoRA on 4-bit frozen weights.",
+    "Training and serving build prompts with one shared function and one chat template, so inputs match exactly.",
+    "Each image becomes patch tokens in 32 by 32 blocks, and the encoder embeddings replace the placeholder tokens.",
+    "The output is a JSON object with a fixed key order and only boolean values.",
+    "At serving time, a pre-tokenized template defines which positions are structure and which are boolean slots.",
+    "A grammar mask allows only the template token at structure positions and only true or false at boolean slots.",
+    "The draft answer is the template with every boolean set to false, and vLLM verifies it in one pass.",
+    "The service reads logprobs at each boolean slot and turns them into a probability."
+   ],
+   "context": [
+    "Canva checks public-library images every day against more than 30 content and quality rules.",
+    "A hosted LLM did this work, but the cost grew with volume.",
+    "The task is narrow, stable and high volume, so a custom model fits well.",
+    "Some rules, such as poor styling, are subjective and hard to describe in a prompt.",
+    "Labeled examples taught these rules better."
+   ],
+   "decisions": [
+    {
+     "choice": "Fine-tune a small in-house model",
+     "rejected": "Keep the hosted third-party LLM",
+     "why": [
+      "The task is stable and high volume, so cost savings are large.",
+      "Labeled examples teach subjective rules better than prompts."
+     ]
+    },
+    {
+     "choice": "Custom template decoding with probabilities",
+     "rejected": "Plain vLLM guided JSON",
+     "why": [
+      "Guided JSON enforced the format but gave no per-decision probability.",
+      "The team needed scores to tune thresholds."
+     ]
+    },
+    {
+     "choice": "Use the fixed template as the draft",
+     "rejected": "A separate draft model or MTP",
+     "why": [
+      "The output shape is known in advance, so a learned draft adds no value."
+     ]
+    },
+    {
+     "choice": "Merge LoRA into the base weights for production",
+     "rejected": "Dynamic adapters",
+     "why": [
+      "Dynamic adapters add 27 to 140 ms per request."
+     ]
+    }
+   ],
+   "failures": [
+    "Without the weight-tying flag, training updated separate embedding and head weights, and vLLM dropped the trained head.",
+    "Reentrant gradient checkpointing silently gave dead gradients in the vision tower.",
+    "Speedup shrinks as concurrency rises, because less GPU headroom remains for verification.",
+    "A schema change forces a rebuild of the template and grammar.",
+    "The post gives no dataset size or full evaluation metrics, and tests only L40S GPUs."
+   ],
+   "glossary": [
+    {
+     "meaning": "A method that trains small low-rank matrices and keeps the base model weights frozen.",
+     "term": "LoRA"
+    },
+    {
+     "meaning": "LoRA on a base model stored in 4-bit form to save memory.",
+     "term": "QLoRA"
+    },
+    {
+     "meaning": "A draft of tokens is checked by the main model in one pass.",
+     "term": "Speculative decoding"
+    },
+    {
+     "meaning": "The input embedding and output head share one weight matrix.",
+     "term": "Weight tying"
+    },
+    {
+     "meaning": "The server reuses computed state for prompt parts that repeat across requests.",
+     "term": "Prefix caching"
+    }
+   ],
+   "lessons": [
+    "Fine-tune only when the task is narrow, stable and high volume.",
+    "Share one prompt-building function between training and serving to avoid silent mismatch.",
+    "Check that trained weights actually load in the serving engine.",
+    "If the output shape is known, use it as a speculative draft.",
+    "Expose probabilities instead of hard labels so teams can tune thresholds."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The team renders the chat template twice to find where the prompt ends.",
+      "They set labels for all prompt positions to -100.",
+      "Loss then covers only the assistant JSON.",
+      "This keeps the model from learning to copy the prompt."
+     ],
+     "name": "Loss masking"
+    },
+    {
+     "detail": [
+      "A second stage computes loss only at the true or false token positions.",
+      "The loss uses the logit of true minus the logit of false in a binary classification loss.",
+      "At serving time, the sigmoid of that difference gives the probability of true.",
+      "Teams can then pick a threshold for each rule."
+     ],
+     "name": "Boolean-only training stage"
+    },
+    {
+     "detail": [
+      "Every output position has one of three states: structure, boolean or end.",
+      "Structure positions allow one token, boolean positions allow two, and the end allows only EOS.",
+      "The model uses greedy decoding at temperature 0, since two-way argmax needs no sampling.",
+      "The max_tokens value equals the template length plus one."
+     ],
+     "name": "Three-state decoding mask"
+    },
+    {
+     "detail": [
+      "The old decode made about 190 tokens, and only 33 carried information.",
+      "A custom vLLM proposer returns a slice of the stored draft from the current position.",
+      "Up to K=32 draft tokens are checked per pass.",
+      "XGrammar enforces the mask during verification, so structure tokens are accepted by design.",
+      "No draft model is needed."
+     ],
+     "name": "Template speculative decoding"
+    },
+    {
+     "detail": [
+      "QLoRA stores base weights as 4-bit NF4 with double quantization and bfloat16 compute.",
+      "This raised the batch size from 4 to 24.",
+      "Image augmentation runs in the data collator, which saves disk space.",
+      "Liger kernels added about 20% throughput and 30% memory headroom."
+     ],
+     "name": "Training stability fixes"
+    }
+   ],
+   "numbers": [
+    "Cost fell 85% against the hosted model.",
+    "The false-negative rate halved with no rise in false positives.",
+    "p50 latency fell from 3.5 s to 240 ms, a 15x gain.",
+    "p99 latency fell from 4.6 s to 0.52 s.",
+    "Baseline decode ran at about 56 tokens/s on an L40S GPU, with 97% of time in decoding.",
+    "LoRA used r=24 and alpha=48, and the batch size rose from 4 to 24 with QLoRA.",
+    "Speedup was 12.5x at concurrency 1 and 3.7x at concurrency 32."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 18,
+  "published": "2026-11-30",
+  "score": 8.2,
+  "scoredAt": "2026-12-01T01:07:03Z",
+  "summary": [
+   "Canva reviews hundreds of thousands of library images a day against more than 30 criteria.",
+   "Third-party LLM cost grew, so the team fine-tuned a small Qwen3.5-4B vision model with LoRA.",
+   "They changed the output to fixed-order booleans and read a true or false probability for each one.",
+   "They sped up decoding by drafting the whole answer in advance and letting the model verify it in one pass.",
+   "Cost fell 85%, false negatives halved, and p50 latency dropped from 3.5 s to 240 ms.",
+   "Silent bugs in weight tying and gradient checkpointing nearly broke training and serving."
+  ],
+  "title": "Training and Serving Multimodal LLMs in Production",
+  "topics": [
+   "llm serving",
+   "fine-tuning",
+   "latency",
+   "cost"
+  ],
+  "url": "https://www.canva.dev/blog/engineering/local-jev-multimodal-llms-in-production/",
+  "verdict": "Worth reading",
+  "why": "A product engineer learns how to replace a costly hosted LLM with a small tuned model. It covers training bugs and serving tricks. The numbers are strong, though the post gives few details on the evaluation data."
  },
  {
   "id": "cloudflare-3c6593d3e624a782",
@@ -28419,6 +28855,152 @@
   "why": "Shows how to test a disaster recovery plan in layers with fault injection and reports real timings. The finding that failover scripts depended on state in the failed Region is a lesson that applies to any recovery plan."
  },
  {
+  "id": "aws-c0c4f2661b1342e4",
+  "company": "AWS",
+  "deep": {
+   "architecture": [
+    "Each volume has its own metadata store in Physalia, instead of one database per region.",
+    "The volume data is split into partitions across many servers.",
+    "A placement system keeps data near the instance and moves it as server load changes.",
+    "Block Express holds data in a newer format with an indirection layer.",
+    "The instance sends TRIM as an NVMe Deallocate command.",
+    "The Nitro card splits large ranges across servers and keeps order against writes in flight.",
+    "Each storage server frees the extents and returns them to a preallocated pool."
+   ],
+   "context": [
+    "Customers over-provision volumes because growing is easy and shrinking is risky.",
+    "A block device cannot tell live blocks from freed ones, so a shrink could destroy data.",
+    "EBS held about 60 PB in 2011 and now adds that much about every week.",
+    "The team wanted billing by bytes written, which needs the service to see deletes."
+   ],
+   "decisions": [
+    {
+     "choice": "Per-volume Physalia metadata",
+     "rejected": "One database per region",
+     "why": "This removed the availability and scale limits of a shared database."
+    },
+    {
+     "choice": "Split volumes into partitions",
+     "rejected": "Keep each volume on one server pair",
+     "why": "Smaller repair copies give faster recovery and lower risk of data loss."
+    },
+    {
+     "choice": "Use OS-issued TRIM to find free space",
+     "rejected": "Preallocated SAN-style capacity pools",
+     "why": "The filesystem is the only layer that knows which blocks are free."
+    },
+    {
+     "choice": "Add tombstone chunks to snapshots",
+     "rejected": "Plain parent chains",
+     "why": "Plain chains let deleted data come back when a volume is rebuilt."
+    }
+   ],
+   "failures": [
+    "Snapshot hydration could bring back deleted data until tombstones were added.",
+    "Databases that preallocate files never delete, so TRIM cannot shrink their usage.",
+    "Existing volumes must be reattached before the OS sees TRIM support.",
+    "Read results after TRIM vary by device, so the service must keep them consistent."
+   ],
+   "glossary": [
+    {
+     "meaning": "A command where the OS tells a storage device that some addresses no longer hold needed data.",
+     "term": "TRIM"
+    },
+    {
+     "meaning": "The EBS metadata database that stores state for each volume.",
+     "term": "Physalia"
+    },
+    {
+     "meaning": "The process of reading snapshot chunks to build a new volume.",
+     "term": "Hydration"
+    },
+    {
+     "meaning": "Mean time to data loss, which rises when repairs finish faster.",
+     "term": "MTTDL"
+    }
+   ],
+   "lessons": [
+    "Deletes need an explicit path through every layer, including backups and snapshots.",
+    "Old projects built for other goals can later enable a new product feature.",
+    "State ordering rules early, such as treating TRIM like a write.",
+    "Test rebuild paths, because bugs can hide in restore, not in normal reads."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "A volume once filled more than 10% of one server.",
+      "Splitting it shortens repair time, which raises mean time to data loss.",
+      "A failed 100 GiB volume in two partitions copies 50 GiB.",
+      "When a 10 TiB server fails, about a hundred peers copy pieces of 100 GiB or less in parallel."
+     ],
+     "name": "Partitioned repair"
+    },
+    {
+     "detail": [
+      "Block Express gives an address an extent only on first write.",
+      "Extents come from a preallocated pool, like the free list inside an SSD.",
+      "A pool can be local or remote.",
+      "TRIM returns extents to the pool."
+     ],
+     "name": "Extent allocation"
+    },
+    {
+     "detail": [
+      "The device treats TRIM as a write for ordering.",
+      "A read after TRIM may return zeroes, old data or noise.",
+      "The result must stay the same on repeated reads.",
+      "Erasing happens later, during garbage collection."
+     ],
+     "name": "TRIM ordering"
+    },
+    {
+     "detail": [
+      "Snapshots upload only changed chunks and list them in manifests that point to a parent.",
+      "Hydration walks the parent chain to find each chunk.",
+      "A fully trimmed chunk had no upload, so the walk found an older copy.",
+      "A tombstone chunk now ends the walk, and partial gaps are encoded inside the chunk."
+     ],
+     "name": "Snapshot tombstones"
+    }
+   ],
+   "numbers": [
+    "About 60 PB stored in 2011; the same amount is now added about weekly.",
+    "313 trillion I/O operations per day.",
+    "52 EB of data handled per day.",
+    "Largest early volume used over 10% of one server.",
+    "A 100 GiB volume in two partitions copies 50 GiB after a failure.",
+    "A 10 TiB server failure is repaired by about 100 peers.",
+    "Fiber adds about 10 microseconds of round trip per kilometer."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 12,
+  "published": "2026-12-03",
+  "score": 7.6,
+  "scoredAt": "2026-12-05T01:07:16Z",
+  "summary": [
+   "Amazon EBS built Adaptive Volumes, which charge for data written instead of provisioned size.",
+   "The design reuses earlier work: per-volume metadata in Physalia, split partitions, smart placement and the Block Express format.",
+   "The missing piece was knowing which blocks the filesystem had deleted.",
+   "EBS now accepts TRIM from the operating system as NVMe Deallocate and frees the matching extents.",
+   "A snapshot bug appeared because a fully trimmed chunk left no upload, so old data could return.",
+   "The fix is a tombstone chunk that stops the snapshot chain walk."
+  ],
+  "title": "Continuous reinvention: Volumes that fit",
+  "topics": [
+   "block storage",
+   "ssd trim",
+   "snapshots",
+   "distributed systems"
+  ],
+  "url": "https://www.allthingsdistributed.com/2026/12/continuous-reinvention-volumes-that-fit.html",
+  "verdict": "Worth reading",
+  "why": [
+   "Shows how older storage work on partitioning, placement and indirection made a new billing model possible.",
+   "The TRIM and snapshot tombstone details teach how deletes must flow through every layer of a storage stack."
+  ]
+ },
+ {
   "id": "canva-67dda3e1d13ed1f3",
   "brief": {
    "approach": [
@@ -37187,6 +37769,116 @@
   "url": "https://www.uber.com/us/en/blog/running-cost-efficient-export/",
   "verdict": "Worth reading",
   "why": "Shows how a data access pattern can silently raise storage cost, and how table sorting plus column statistics fix it. The key numbers appear only in charts, but the reasoning transfers to any large table lookup."
+ },
+ {
+  "id": "uber-ba228172fb177a2d",
+  "company": "Uber",
+  "deep": {
+   "architecture": [
+    "IRIS reads trip events from Kafka, at about 1,000 messages per second, plus ETA updates at about 12,000 per second.",
+    "Config-driven filters drop events outside the target airport marketplaces.",
+    "A Geofence service then checks if GPS points sit inside the airport boundary.",
+    "Vehicle and Documents services add license plate and driver permit data.",
+    "Docstore keeps the ground truth for each trip.",
+    "A generic REST client sends the final record to the airport and writes an audit entry."
+   ],
+   "context": [
+    "Uber must tell airports which vehicles enter and leave, using trip events from its marketplace.",
+    "Each airport had its own vendor system, so every integration was a new Flink job.",
+    "That work took 8 or more weeks per airport.",
+    "Uber reached 19 airports between late 2024 and August 2026."
+   ],
+   "decisions": [
+    {
+     "choice": "Describe each airport in config",
+     "rejected": "A custom Flink job per airport",
+     "why": "Config cut code per integration by 90% and made onboarding a configuration task."
+    },
+    {
+     "choice": "Order filter stages by cost",
+     "rejected": "Reading shared state for every event",
+     "why": "Naive reads would reach millions of Docstore reads per minute."
+    }
+   ],
+   "failures": [
+    "The post gives no latency, error rate or retry limits.",
+    "Vendor integrations still need engineers to coordinate."
+   ],
+   "glossary": [
+    {
+     "meaning": "Uber's distributed NoSQL store.",
+     "term": "Docstore"
+    },
+    {
+     "meaning": "A queue that holds records that failed all retries.",
+     "term": "DLQ"
+    }
+   ],
+   "lessons": [
+    "Move per-customer differences into config and keep one shared pipeline.",
+    "Put cheap checks before costly ones to cut load.",
+    "Isolate bad records so one failure never blocks the stream."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Each airport is a YAML file with filters, geofence settings and destination URLs.",
+      "Shared extractors read Protobuf and Thrift fields from paths named in the file.",
+      "One client supports OAuth2, mTLS and Basic Auth."
+     ],
+     "name": "YAML integrations"
+    },
+    {
+     "detail": [
+      "The pipeline is keyed per trip and runs the cheapest check first.",
+      "An in-memory gate runs first, then a Docstore delta filter, then a rate limiter.",
+      "About 1.5 million events per minute become about 5 API calls, using about 50 Docstore reads."
+     ],
+     "name": "Ordered ETA filter"
+    },
+    {
+     "detail": [
+      "Events from several topics and a retry queue can arrive in the wrong order.",
+      "The Docstore state decides if an event is valid, for example a cancel before an assign.",
+      "Failed records go to retry and dead-letter queues so they never stall the job."
+     ],
+     "name": "State machine and queues"
+    }
+   ],
+   "numbers": [
+    "19 airports from late 2024 to August 2026",
+    "About 12,000 ETA events per second",
+    "1.5 million events per minute reduced to about 5 API calls",
+    "About 50 Docstore reads per minute",
+    "Onboarding fell from 8 weeks to 2 weeks, or hours for known vendors"
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 9,
+  "published": "2026-12-01",
+  "score": 7.4,
+  "scoredAt": "2026-12-03T01:06:19Z",
+  "summary": [
+   "Uber built IRIS, a config-driven Flink platform, to connect its trip events to airport systems.",
+   "Before IRIS, each airport needed its own Flink job and about 8 weeks of work.",
+   "Now YAML config defines filters, geofence checks, enrichment and the destination for each airport.",
+   "A Docstore-backed state machine handles out-of-order events, and retry and dead-letter queues isolate bad records.",
+   "A three-stage filter cuts about 1.5 million ETA events per minute to about 5 API calls.",
+   "Code per integration fell 90%, and onboarding dropped from 8 weeks to 2 weeks."
+  ],
+  "title": "Ready for Take-Off: Streamlining the Airport Experience",
+  "topics": [
+   "streaming",
+   "flink",
+   "integrations",
+   "kafka"
+  ],
+  "url": "https://www.uber.com/us/en/blog/streamlining-the-airport-experience/",
+  "verdict": "Worth reading",
+  "why": [
+   "A product engineer learns how to turn per-customer integrations into config and how to cut noisy event streams cheaply.",
+   "The cost-ordered filter pipeline and out-of-order state handling transfer well, though the post gives little on trade-offs."
+  ]
  },
  {
   "id": "uber-c2a2a7ad93349011",
@@ -48281,6 +48973,126 @@
   "url": "https://slack.engineering/break-stuff-on-purpose/",
   "verdict": "Skim",
   "why": "An honest short postmortem about untested backups and a useful example of running a planned failure drill. It has few numbers and little design detail."
+ },
+ {
+  "id": "stripe-99b9c2f636cc71c3",
+  "company": "Stripe",
+  "deep": {
+   "architecture": [
+    "The platform has three layers: workflows for rails, accounts for balances, and geo configuration.",
+    "Shared services for FX, liquidity and compliance sit beside the layers.",
+    "Products such as Payments, Connect, Issuing and Capital call the platform instead of banks directly.",
+    "A product asks for a money movement, and the workflow layer runs it across the correct rail.",
+    "The account layer records the result as a balance in one legal entity, currency and jurisdiction."
+   ],
+   "context": [
+    "Early Stripe products such as Topups, Treasury and Issuing each had their own rail code and balance logic.",
+    "Every new market or rule meant repeated work in each product.",
+    "Around 2021, planners for Global Payouts decided another vertical stack would slow global growth."
+   ],
+   "decisions": [
+    {
+     "choice": "Build one shared platform for all money products",
+     "rejected": "A new vertical stack for each product",
+     "why": [
+      "Per-product stacks forced repeated work for each market and rule.",
+      "A shared core lets new regions need mostly local work."
+     ]
+    },
+    {
+     "choice": "Promise stable settlement times and absorb delays with liquidity buffers",
+     "rejected": "",
+     "why": [
+      "Product teams and users get simple promises.",
+      "The cost is cash held in reserve and central liquidity management."
+     ]
+    },
+    {
+     "choice": "Make accounts hard-bounded by entity, jurisdiction and currency",
+     "rejected": "",
+     "why": [
+      "Rules differ by region and fund type, so the boundary keeps compliance clear."
+     ]
+    }
+   ],
+   "failures": [
+    "The UK launch exposed regional assumptions about bank accounts, currencies and settlement times.",
+    "Those assumptions forced rework of the abstractions.",
+    "The post gives no latency, throughput or error figures."
+   ],
+   "glossary": [
+    {
+     "meaning": "A payment network such as ACH, SEPA or wire that moves money between banks.",
+     "term": "Rail"
+    },
+    {
+     "meaning": "Funds that a business holds in a balance.",
+     "term": "Money at rest"
+    }
+   ],
+   "lessons": [
+    "Test a shared abstraction on a second region early, because the first region hides wrong assumptions.",
+    "Separate the promise users see from the physical process behind it."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Logical movement is what users see, such as a balance becoming available or a payout arriving on a promised date.",
+      "Physical movement is the real cash transfer between banks, partners and Stripe entities.",
+      "A rail may settle in two days most of the time and in three days sometimes.",
+      "Stripe still promises two days and holds liquidity buffers for the gap."
+     ],
+     "name": "Logical and physical movement"
+    },
+    {
+     "detail": [
+      "A new currency means the team provisions another account.",
+      "Features such as deposit insurance are added once and apply to all products."
+     ],
+     "name": "Account boundaries"
+    },
+    {
+     "detail": [
+      "The workflow models each movement as states from initiated to pending, settled and finalized.",
+      "It also handles reversals, returns and disputes, such as ACH returns after deposit.",
+      "It is rail-agnostic and handles idempotency, reconciliation with external events, and ledger entries."
+     ],
+     "name": "Transfer workflow"
+    }
+   ],
+   "numbers": [
+    "US financial accounts and Treasury took nearly one year.",
+    "The UK launch took nearly another year.",
+    "The EU launch took about three months.",
+    "Australia took about six weeks."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 10,
+  "published": "2026-11-30",
+  "score": 6.8,
+  "scoredAt": "2026-12-02T01:07:39Z",
+  "summary": [
+   "Stripe first built each money product as its own vertical stack with separate rail code and balance logic.",
+   "Each new market then needed rework in every product.",
+   "Stripe built one shared platform with three layers: rails, a balance abstraction, and per-country configuration.",
+   "The platform separates the money users see from the cash that actually moves between banks.",
+   "The first US launch took nearly a year, and the UK took another year.",
+   "Later launches were faster: the EU took about three months and Australia about six weeks."
+  ],
+  "title": "Transcending Borders: Stripe's Global Money Management Platform",
+  "topics": [
+   "payments",
+   "platform design",
+   "abstractions",
+   "ledgers"
+  ],
+  "url": "https://stripe.dev/blog/transcending-borders-stripes-global-money-management-platform",
+  "verdict": "Skim",
+  "why": [
+   "A product engineer sees how one shared money platform replaced per-product stacks, and why logical and physical money movement are separate.",
+   "The post has few hard metrics, so it reads as design overview more than deep internals."
+  ]
  },
  {
   "id": "stripe-d66378f6c4cc525f",
@@ -65784,6 +66596,131 @@
   "why": "Concrete CLI choices for screen readers: static progress text, a new prompt library, terminal colors. Short, no numbers."
  },
  {
+  "id": "netflix-60f2d6dce4a9ad23",
+  "company": "Netflix",
+  "deep": {
+   "architecture": [
+    "GlowNet takes compressed SDR frames, with help from neighboring frames, and outputs scene-referred ACES2065-1 data.",
+    "It cleans compression damage, raises 8-bit input to 16-bit and widens dynamic range and gamut.",
+    "Three engines share the job.",
+    "The structure engine handles restoration, bit depth and resolution without touching color.",
+    "The scene engine looks at the whole frame and predicts how light should look in the real scene.",
+    "The color engine then adjusts colors using features of the scene.",
+    "The post does not say how the engines pass data."
+   ],
+   "context": [
+    "Colorists and VFX teams need footage with wide latitude, but much source material is compressed 8-bit display-referred video.",
+    "Clipped highlights, crushed shadows and banding leave little room to change exposure.",
+    "Common restoration tools sharpen intended blur and add ghosting, flicker and color shifts."
+   ],
+   "decisions": [
+    {
+     "choice": "Three specialized engines",
+     "rejected": "One model for all corrections",
+     "why": "Pixel repair and tone change can conflict, and a single model may confuse one with the other."
+    },
+    {
+     "choice": "A custom structure engine",
+     "rejected": "Off-the-shelf restoration and super-resolution models",
+     "why": "Those models sharpen intended blur and add noise."
+    },
+    {
+     "choice": "A curated scene-referred dataset",
+     "rejected": "Display-referred HDR images as targets",
+     "why": "The output must be scene-referred, so display-referred targets lack the needed information."
+    }
+   ],
+   "failures": [
+    "The scene engine only guesses missing light.",
+    "Competing methods showed checkerboard, blocking and hard-clipped shadows at +3 stops.",
+    "Shadow handling was weak at first, and the latest version improved it.",
+    "Using the tool late can amplify artifacts baked into a final grade.",
+    "The post gives no numeric scores."
+   ],
+   "glossary": [
+    {
+     "meaning": "Pixel values represent real light in the scene, not what a screen shows.",
+     "term": "Scene-referred"
+    },
+    {
+     "meaning": "Pixel values are tuned for one display.",
+     "term": "Display-referred"
+    }
+   ],
+   "lessons": [
+    "Test a model on stress cases, such as large exposure shifts.",
+    "Ask real users what matters. Colorists valued color depth over resolution.",
+    "Place a model early in the workflow, before costly downstream steps.",
+    "Keep human review for any shot that may become a final pixel."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "This engine repairs pixels and leaves tone alone.",
+      "The team tuned it to keep shallow depth of field and motion blur.",
+      "It targets ghosting, banding, checkerboard patterns, scrambled text and flicker."
+     ],
+     "name": "Structure engine"
+    },
+    {
+     "detail": [
+      "This engine cannot recover light that the camera never recorded.",
+      "It predicts plausible values from common real-world patterns.",
+      "Examples are sun against sky brightness and skin under warm or cool light."
+     ],
+     "name": "Scene engine"
+    },
+    {
+     "detail": [
+      "This engine models how color channels depend on each other.",
+      "It uses a mixture of 3D Gaussians in ACEScct color space."
+     ],
+     "name": "Color engine"
+    },
+    {
+     "detail": [
+      "The table is a queryable set of HDR, wide-gamut media.",
+      "The team picks frames from low-resolution proxies and fetches clean scene-referred versions.",
+      "Metadata is normalized, and quality and similarity signals filter and sample the data.",
+      "The table also supports evaluation."
+     ],
+     "name": "HDR media table"
+    }
+   ],
+   "numbers": [
+    "Input is 8-bit and output is 16-bit.",
+    "Exposure edits work from -3 to +3 stops.",
+    "A blind colorist study ran at EnergaCAMERIMAGE 2025."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 8,
+  "published": "2026-11-30",
+  "score": 4.8,
+  "scoredAt": "2026-12-02T01:07:39Z",
+  "summary": [
+   "Netflix built GlowNet to turn low-quality SDR video into scene-referred ACES2065-1 data for professional editing.",
+   "One model would mix two goals, so Netflix split the work into structure, scene and color engines.",
+   "The team built a curated HDR media table because display-referred HDR images cannot serve as training targets.",
+   "In a blind study, colorists found GlowNet images easier to grade and rejected them least often.",
+   "Output holds up from minus 3 to plus 3 stops of exposure change.",
+   "The post gives no model sizes or numeric scores, and the tool is still in a pilot."
+  ],
+  "title": "How Netflix Turns Low-Fidelity Media into Production-Grade HDR with GlowNet",
+  "topics": [
+   "machine learning",
+   "video",
+   "hdr",
+   "media pipelines"
+  ],
+  "url": "https://netflixtechblog.com/how-netflix-turns-low-fidelity-media-into-production-grade-hdr-with-glownet-a13b8b1ae8da",
+  "verdict": "Skip",
+  "why": [
+   "The post explains a split into three models and a curated training table, but gives no architecture, sizes or metrics.",
+   "A product engineer learns some framing lessons, such as how to match a tool to a workflow, but little to reuse."
+  ]
+ },
+ {
   "id": "slack-198118f4132ff947",
   "company": "Slack",
   "deep": {
@@ -66640,6 +67577,163 @@
   "url": "https://github.blog/engineering/user-experience/design-system-annotations-part-1-how-accessibility-gets-left-out-of-components/",
   "verdict": "Skip",
   "why": "Accessible components do not make accessible screens. Annotating only per-use details saves handoff effort. Narrow, with no results."
+ },
+ {
+  "id": "meta-e2e4c1f1e6344863",
+  "company": "Meta",
+  "deep": {
+   "architecture": [
+    "The work ran as four campaigns, each with a different job.",
+    "Campaign 1 was a null control.",
+    "The model tried 17 standard attacks on the full cipher.",
+    "The reference implementation matched the RFC test vectors.",
+    "Campaign 2 explored reduced-round variants.",
+    "It used a cube sum that a computer can check exhaustively.",
+    "The sweep covered round count, cube size, byte placement, keys and nonces.",
+    "Campaign 3 used a separate internal Meta model rewarded for refuting the earlier claims.",
+    "Campaign 4 used three independent reviews on separate engines. Each reviewer built its own code without reading the originals."
+   ],
+   "context": [
+    "AEGIS-128L is an IETF-standardized cipher with 10 rounds. Confidence in such ciphers depends on years of failed expert attacks.",
+    "Few experts exist, so scrutiny is limited. Meta wanted to measure the safety margin of the cipher with AI help.",
+    "The best earlier distinguisher on observable output covered two rounds and needed 2^128 queries."
+   ],
+   "decisions": [
+    {
+     "choice": "Vary the position of the cube bytes, not only their number",
+     "rejected": "The classic single-diagonal cube",
+     "why": "The literature had not varied placement. Placement added rounds that the standard choice missed."
+    },
+    {
+     "choice": "Run a null control on the full 10-round cipher first",
+     "rejected": "",
+     "why": "A clean result on the cipher with no known weakness shows whether the models invent false findings."
+    },
+    {
+     "choice": "Use a different model and a clean context for each review",
+     "rejected": "Reusing one model and one context",
+     "why": "Independent context matters as much as independent model, since shared context spreads shared mistakes."
+    },
+    {
+     "choice": "Propose a patch that clears state inside libaegis",
+     "rejected": "A naive wipe, and leaving the clearing to the caller",
+     "why": "A naive wipe forces register spills on the hot path. The maintainers see clearing as the caller's job."
+    }
+   ],
+   "failures": [
+    "All results hold only for reduced-round variants and assume the attacker chooses the nonce. Real deployments do not allow this.",
+    "The internal-state result concerns a value no attacker observes. The observable result lacks a proof for now.",
+    "One reviewer in Campaign 4 refuted a true theorem, and early outputs held four errors, so AI output needs checking.",
+    "Automated tools predicted the same outcome for both placements, so tool limits can look like algorithm limits.",
+    "The full paper with the complete limits is still in preparation."
+   ],
+   "glossary": [
+    {
+     "meaning": "A statistical test that tells cipher output apart from random output.",
+     "term": "Distinguisher"
+    },
+    {
+     "meaning": "A public 16-byte value that is unique for each encryption.",
+     "term": "Nonce"
+    },
+    {
+     "meaning": "The XOR of outputs over all values of chosen input bytes.",
+     "term": "Cube sum"
+    },
+    {
+     "meaning": "The bytes the cipher produces and combines with the message.",
+     "term": "Keystream"
+    },
+    {
+     "meaning": "An open-source library that implements the AEGIS ciphers.",
+     "term": "libaegis"
+    }
+   ],
+   "lessons": [
+    "Run a control where the right answer is known to be nothing, and check that the AI agrees.",
+    "Prefer claims that a computer can check exhaustively over claims that only sound right.",
+    "Expect an adversarial AI pass to add some errors as well as remove them.",
+    "Give each reviewer fresh context, because shared context can repeat the same mistake."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The attacker picks some nonce bytes and tries every value of them. The other inputs stay fixed.",
+      "The attacker XORs all outputs. A sum of zero across many random keys shows structure.",
+      "Two varied bytes cost 2^16 encryptions. Four varied bytes cost 2^32."
+     ],
+     "name": "Cube sum test"
+    },
+    {
+     "detail": [
+      "The cipher state is a 4 by 4 grid of bytes. Each diagonal of the grid feeds one column.",
+      "The classic cube puts four bytes on one diagonal. This fails at the tested keys.",
+      "A transversal cube puts one byte on each diagonal. It balances after six rounds at 2^32 encryptions.",
+      "Coverage below four diagonals fails, so the threshold is sharp. All 256 members of the family balance."
+     ],
+     "name": "Byte placement"
+    },
+    {
+     "detail": [
+      "For an all-zero message, the published ciphertext equals the keystream. An attacker can see it.",
+      "The four-round result is a measurement. The sum was zero in all 480,000 tests over 5,000 random keys.",
+      "A formal proof by Shay Gueron is still to come."
+     ],
+     "name": "Observable keystream result"
+    },
+    {
+     "detail": [
+      "The internal model checked the earlier claims and tried to refute them.",
+      "It found a weak-key threshold wrong by a factor of 256.",
+      "It found an identity reported as an independent measurement, a test with an uncontrolled variable, and a screening rule reported as a result."
+     ],
+     "name": "Falsifier campaign"
+    },
+    {
+     "detail": [
+      "Three reviewers worked on separate RFC-anchored engines. Claude Opus 5 and OpenAI Codex GPT-5.6 took part.",
+      "The first review wrongly refuted a true theorem.",
+      "The two later reviews found the error and recovered the correct proof."
+     ],
+     "name": "Clean-room reconstruction"
+    }
+   ],
+   "numbers": [
+    "Full cipher has 10 rounds, and no weakness was found.",
+    "Observable keystream, 4 rounds with 2^16 queries, against 2 rounds with 2^128 before.",
+    "Internal state, 6 rounds with 2^32 data, which is 2^96 times less than the prior result.",
+    "480,000 tests over 5,000 random keys all gave a zero sum.",
+    "17 standard attack strategies failed in the null control.",
+    "The falsifier found 4 defects, including one off by a factor of 256.",
+    "All 256 members of the transversal family are covered by the proof."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 17,
+  "published": "2026-12-02",
+  "score": 4.6,
+  "scoredAt": "2026-12-05T01:07:16Z",
+  "summary": [
+   "Meta used several AI models to test AEGIS-128L, a standard authenticated cipher built on AES rounds.",
+   "The team found no weakness in the full 10-round cipher.",
+   "On reduced-round variants, a new choice of which nonce bytes to vary reached four rounds with about 65,000 queries.",
+   "An internal-state test reached six rounds with 2^32 data, which is 2^96 times less than the best published result.",
+   "A second AI model tried to refute earlier claims and found four errors.",
+   "The team also reported that the libaegis library does not erase secret state after use."
+  ],
+  "title": "Using AI to Expand the Cryptanalytic Frontiers of AEGIS-128L",
+  "topics": [
+   "cryptography",
+   "ai-assisted research",
+   "security",
+   "verification"
+  ],
+  "url": "https://engineering.fb.com/2026/12/02/security/using-ai-to-expand-the-cryptanalytic-frontiers-of-aegis-128l/",
+  "verdict": "Skip",
+  "why": [
+   "The cipher results are niche and rarely help a product engineer.",
+   "The process lessons on null controls, ground truth and independent AI reviewers transfer to any AI-assisted verification work."
+  ]
  },
  {
   "id": "aws-a8ab4d23dc626fd2",
@@ -68973,6 +70067,186 @@
   "url": "https://blog.cloudflare.com/open-clairic/",
   "verdict": "Skip",
   "why": "This is mostly a model release with self-reported benchmarks. A product engineer learns little about low-latency extraction serving."
+ },
+ {
+  "id": "cloudflare-81b772761ea6f931",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "Encryption upgrades happen at the connection key exchange, so visitor traffic is already protected.",
+    "Authentication needs new certificates, so Cloudflare plans a post-quantum certificate authority and Merkle Tree Certificates.",
+    "Internal systems, customer interfaces and vendors must all move to post-quantum cryptography by the end of 2027."
+   ],
+   "context": [
+    "Cloudflare began post-quantum work about ten years ago and made post-quantum encryption free about three years ago.",
+    "The old goal was full post-quantum security by 2029.",
+    "New research and government guidance made that date feel too late."
+   ],
+   "decisions": [
+    {
+     "choice": "Move the deadline to 2027",
+     "rejected": "Keep the 2029 plan",
+     "why": "Authentication changes across the Internet may take years, so the margin was gone."
+    },
+    {
+     "choice": "Delay authentication work at first",
+     "rejected": "",
+     "why": "A forged signature in the future cannot expose past sessions."
+    }
+   ],
+   "failures": [
+    "The post names no incident and no rejected design.",
+    "Most origins and enterprise setups still need upgrades.",
+    "Ecosystem partners control part of the schedule."
+   ],
+   "glossary": [
+    {
+     "meaning": "An attacker stores encrypted traffic today and breaks it when quantum computers exist.",
+     "term": "Harvest now, decrypt later"
+    },
+    {
+     "meaning": "Merkle Tree Certificates, a compact certificate format proposed at the IETF.",
+     "term": "MTC"
+    }
+   ],
+   "lessons": [
+    "Rank security work by the damage a late fix causes.",
+    "Publish dated milestones so customers can plan.",
+    "Give customers a bridge, such as a tunnel, while their systems catch up."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Recorded traffic can be decrypted years later, so key exchange had the highest urgency.",
+      "Cloudflare turned on post-quantum key exchange by default for visitors."
+     ],
+     "name": "Encryption first"
+    },
+    {
+     "detail": [
+      "This is an IETF draft for compact certificates that resist quantum attacks.",
+      "Cloudflare ran a Chrome pilot and plans free certificates in early 2027."
+     ],
+     "name": "Merkle Tree Certificates"
+    }
+   ],
+   "numbers": [
+    "Target moved from 2029 to end of 2027.",
+    "73% of browser connections use post-quantum encryption.",
+    "First certificates planned for Q1 2027.",
+    "Customer interfaces and SSH planned for Q2 2027."
+   ]
+  },
+  "level": "Intro",
+  "minutes": 5,
+  "published": "2026-12-03",
+  "score": 3.4,
+  "scoredAt": "2026-12-04T01:05:58Z",
+  "summary": [
+   "Cloudflare moved its goal for full post-quantum security from 2029 to the end of 2027.",
+   "The change follows faster cryptanalysis research that uses AI and a joint warning from US government agencies.",
+   "Encryption came first because attackers can record traffic now and decrypt it later.",
+   "About 73% of browser connections to Cloudflare already use post-quantum encryption.",
+   "Authentication is next, using Merkle Tree Certificates, with the first certificates planned for early 2027.",
+   "The post gives dates and customer guidance but few engineering details."
+  ],
+  "title": "Project Quantum Leap: Cloudflare will be fully post-quantum in 2027",
+  "topics": [
+   "post-quantum",
+   "tls",
+   "security",
+   "roadmap"
+  ],
+  "url": "https://blog.cloudflare.com/project-quantum-leap/",
+  "verdict": "Skip",
+  "why": "This is a roadmap announcement with little implementation detail. It does explain why encryption and authentication get different migration priorities, which is a useful planning idea."
+ },
+ {
+  "id": "cloudflare-ca5d3e830d7812c0",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "The post is commentary and describes no system design.",
+    "Cloudflare has used post-quantum encryption since 2019 for its sites and APIs."
+   ],
+   "context": [
+    "Four math papers on lattice cryptography appeared on November 30.",
+    "They describe quantum attacks on Module-LWE and Module-SIS.",
+    "ML-KEM and ML-DSA depend on these problems, so readers worried."
+   ],
+   "decisions": [
+    {
+     "choice": "Keep the current migration plan",
+     "rejected": "",
+     "why": "The papers show no flaw, and standards already include security margins."
+    }
+   ],
+   "failures": [
+    "AI-assisted cryptanalysis may reduce security margins somewhat.",
+    "The post names no concrete fix, because it sees no practical threat."
+   ],
+   "glossary": [
+    {
+     "meaning": "A lattice problem that protects ML-KEM.",
+     "term": "Module-LWE"
+    },
+    {
+     "meaning": "An error-corrected qubit that quantum algorithms can use reliably.",
+     "term": "Logical qubit"
+    }
+   ],
+   "lessons": [
+    "Measure a new threat against real parameters before you react.",
+    "Keep crypto choices easy to change.",
+    "Plan margins for better attacks."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "A direct implementation needs billions of logical qubits.",
+      "Today's machines have thousands."
+     ],
+     "name": "Hardware cost"
+    },
+    {
+     "detail": [
+      "The speedup appears only at huge sizes.",
+      "At deployed sizes the cost grows exponentially and exceeds 2^1000."
+     ],
+     "name": "Runtime cost"
+    }
+   ],
+   "numbers": [
+    "73% of human traffic is post-quantum encrypted.",
+    "Target security level for the smaller ML-DSA set is 2^128.",
+    "Attack cost estimate is above 2^1000."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 4,
+  "published": "2026-12-01",
+  "score": 3.4,
+  "scoredAt": "2026-12-02T01:07:39Z",
+  "summary": [
+   "On November 30, four theory papers proposed quantum attacks on lattice problems behind ML-KEM and ML-DSA.",
+   "Cloudflare says the work does not affect deployed systems.",
+   "The attacks need billions of logical qubits, while current machines have thousands.",
+   "At real security levels the runtime is far worse than the best classical attacks.",
+   "Cloudflare expects AI-assisted research to refine security estimates, not to break well-designed systems.",
+   "Cloudflare started its post-quantum migration in 2019, and 73% of human traffic is now protected."
+  ],
+  "title": "Post-quantum cryptography is still safe",
+  "topics": [
+   "cryptography",
+   "post-quantum",
+   "security"
+  ],
+  "url": "https://blog.cloudflare.com/pq-is-still-safe/",
+  "verdict": "Skip",
+  "why": [
+   "This is a reassurance note about one set of research papers, with little design work to copy.",
+   "Read it only for context on post-quantum risk; skip it to learn engineering practice."
+  ]
  },
  {
   "id": "cloudflare-f93ea93941f60201",
