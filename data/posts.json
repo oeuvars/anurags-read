@@ -19166,6 +19166,143 @@
   "why": "A clear example of replacing a core query path safely. You learn how to dark-ship and compare old and new code at 160M queries a day."
  },
  {
+  "id": "meta-00192d15d834b903",
+  "company": "Meta",
+  "deep": {
+   "architecture": [
+    "The design has three layers.",
+    "The first layer is a shared data substrate that shows allocations, latency, routing, load tests, autoscaling and configuration in one place.",
+    "The second layer is a set of domain skills that say which signals to read, how to judge them and when to stop.",
+    "The third layer is ASEA, the orchestrator, which ranks deployments by likely impact and calls subagents.",
+    "Subagents collect evidence and draft a proposal, or conclude that no action is needed.",
+    "An engineer approves each proposal, and the change rolls out through a production canary that the engineer watches."
+   ],
+   "context": [
+    "Meta's ads inference fleet keeps spare capacity for traffic spikes and for latency and reliability.",
+    "Efficiency drifts as models, hardware and traffic change.",
+    "One model can shift its limit from accelerator to CPU, which makes an accelerator-based scaling rule blind.",
+    "Long scale-down windows, uneven routing and idle deployments also strand capacity.",
+    "Manual tuning goes stale fast."
+   ],
+   "decisions": [
+    {
+     "choice": "Agents propose and engineers approve",
+     "rejected": "Agents that change production alone",
+     "why": "Validation is the bottleneck, and the work is only safe to delegate when someone can verify it."
+    },
+    {
+     "choice": "Record when not to act inside each domain skill",
+     "rejected": "",
+     "why": "This stops agents from chasing plausible but wrong optimizations, such as cutting capacity when memory bandwidth is the real limit."
+    },
+    {
+     "choice": "Encode how to derive a setting, not only the value",
+     "rejected": "Hand-tuned static defaults",
+     "why": "Fixed values go stale as models and traffic change."
+    }
+   ],
+   "failures": [
+    "ASEA finds opportunities faster than engineers can validate them.",
+    "Canary tests are manual today, and engineers could run conflicting tests on one deployment.",
+    "Offline tests miss control-plane effects that only appear under live traffic and model refresh.",
+    "Domain skills cover only some findings so far, and retirement checks are slow by design."
+   ],
+   "glossary": [
+    {
+     "meaning": "Ads Serving Efficiency Agent, the top-level orchestrator that runs the subagents.",
+     "term": "ASEA"
+    },
+    {
+     "meaning": "A written set of rules and checks that guides an agent on one task.",
+     "term": "Domain skill"
+    },
+    {
+     "meaning": "Merging features from concurrent requests into larger batches.",
+     "term": "Request coalescing"
+    },
+    {
+     "meaning": "A limited production rollout used to test a change before full release.",
+     "term": "Canary"
+    }
+   ],
+   "lessons": [
+    "Build the safety check before you build more automation, because proposals are cheap and validation is not.",
+    "Treat missing data as a reason to look further, never as proof.",
+    "Write down negative rules, because they save as much work as positive ones.",
+    "Give domain experts the encoded skills so they can change serving settings without waiting for infrastructure staff."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The agent tunes the load metric, the scale-up and scale-down thresholds and the scale-down window.",
+      "It uses production load tests that saturate hosts to find the limiting resource.",
+      "The metric depends on the bottleneck, such as CPU, memory bandwidth, accelerator, power, network or latency.",
+      "The agent compares peak utilization from load tests with the configured threshold.",
+      "It declines when saturation risk exists or a threshold cannot fix the bottleneck."
+     ],
+     "name": "Autoscaling tuning"
+    },
+    {
+     "detail": [
+      "A deployment needs capacity for its busiest replica, not the average one.",
+      "Average CPU can hide short pressure and requests that wait on I/O.",
+      "For some workloads, outstanding work divided by machine capacity is a better signal.",
+      "The post shows an example where p95 utilization falls from 80% to 60%, which frees capacity."
+     ],
+     "name": "Load balancing"
+    },
+    {
+     "detail": [
+      "Missing traffic counts as a hint, because logs may be sampled.",
+      "A deployment qualifies only if utilization stays near zero over a multi-week window.",
+      "Two independent telemetry streams must both show zero traffic.",
+      "The deployment must still hold replicas, and new deployments are excluded.",
+      "The owner must approve removal."
+     ],
+     "name": "Deployment retirement"
+    },
+    {
+     "detail": [
+      "The agent reviews configuration changes after they reach production.",
+      "It maps each change to a model deployment and compares demand before and after.",
+      "It allows for normal traffic variation and sends findings to the responsible engineers."
+     ],
+     "name": "Regression detection"
+    }
+   ],
+   "numbers": [
+    "A new ranking model needed about 2x compute per request.",
+    "Inference used under 25% of its latency budget.",
+    "The scale-down window fell from six hours to one hour.",
+    "Required capacity fell about 50% against a naive deployment.",
+    "ASEA delivered about two thirds of the capacity efficiency target in four months."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 14,
+  "published": "2026-12-07",
+  "score": 8,
+  "scoredAt": "2026-12-11T01:06:38Z",
+  "summary": [
+   "Meta's ads inference fleet wastes capacity as models, hardware and traffic change over time.",
+   "The team built ASEA, an orchestrator agent that runs subagents for autoscaling, load balancing, retirement and regression detection.",
+   "A shared data layer and written domain skills tell the agents what to check and when to do nothing.",
+   "Engineers approve every proposal and watch every canary rollout.",
+   "One new model needed twice the compute but launched on its old footprint, with about 50% less capacity than a naive deployment.",
+   "In four months ASEA delivered about two thirds of the efficiency target, and validation is now the bottleneck."
+  ],
+  "title": "From Domain Expertise to AI Agents: Scaling Ads Inference Fleet Optimization at Meta",
+  "topics": [
+   "ai agents",
+   "capacity",
+   "autoscaling",
+   "ml serving"
+  ],
+  "url": "https://engineering.fb.com/2026/12/07/ml-applications/from-domain-expertise-to-ai-agents-scaling-ads-inference-fleet-optimization-at-meta/",
+  "verdict": "Worth reading",
+  "why": "It shows how to build agents for risky infrastructure work: shared data, encoded rules, human approval and canaries. The retirement rules and the case study teach transferable capacity tuning."
+ },
+ {
   "id": "meta-1b46a03f52cab09b",
   "company": "Meta",
   "deep": {
@@ -23265,6 +23402,161 @@
   "url": "https://engineering.fb.com/2026/06/25/security/privacy-aware-infrastructure-in-the-ai-native-era-an-asset-classification-case-study/",
   "verdict": "Worth reading",
   "why": "Shows how to put an LLM behind a cheap rules path and turn its decisions into plain rules, with a sound evaluation setup."
+ },
+ {
+  "id": "netflix-947d6f92b604fde9",
+  "company": "Netflix",
+  "deep": {
+   "architecture": [
+    "The unified design has two clusters for each model: a workflow cluster and an inference cluster.",
+    "The workflow cluster builds features and tensors, then sends them over gRPC using the Open Inference Protocol.",
+    "Each inference pod has a small Java frontend and a pluggable engine behind a standard interface.",
+    "The frontend answers liveness, readiness, model readiness and inference calls. It also picks model versions and emits metrics.",
+    "Triton runs deep learning models on CPU or GPU and batches requests. LLMs run on GPU with vLLM, directly or through the Triton Python backend.",
+    "One training run publishes a workflow artifact and an inference artifact under the same model identity and version.",
+    "A control plane deploys both clusters as a group and connects them with service mesh routing."
+   ],
+   "context": [
+    "Netflix runs hundreds of model types and versions, and the platform handles about 1 million requests per second.",
+    "A model is a workflow that loads data, builds features, runs inference and post-processes the result.",
+    "Inference must support three contracts: feature vector to score, named tensors to tensors, and OpenAI-style chat requests.",
+    "The first design ran inference inside the serving JVM, so every model shared one process and one scaling unit."
+   ],
+   "decisions": [
+    {
+     "choice": "Use the Open Inference Protocol (KServe V2) over gRPC for all engines.",
+     "rejected": "The custom MSS API.",
+     "why": "A standard protocol removes tensor re-serialization for most engines and lets other callers use the cluster without a custom client."
+    },
+    {
+     "choice": "Deprecate JNI inference and keep one inference path for all models.",
+     "rejected": "Keep JNI and remote paths side by side.",
+     "why": "Two paths doubled maintenance, and JNI blocked engines such as Triton and vLLM."
+    },
+    {
+     "choice": "Make remote inference the default topology.",
+     "rejected": "Co-located container or embedded library as the default.",
+     "why": "Remote scales alone and can use GPUs. Co-location stays for latency-critical or very light models."
+    },
+    {
+     "choice": "Use one control plane for both clusters.",
+     "rejected": "Two systems with separate control planes.",
+     "why": "It removes strict manual deploy order and makes rollback possible for the pair."
+    }
+   ],
+   "failures": [
+    "The JNI design let native memory grow unseen, and the OS killed the process.",
+    "MSS used a fixed cluster address, so rollbacks were very hard.",
+    "In the first run, a few workflow pods hit 100% CPU while the cluster average was 24%, which raised remote p99.",
+    "The authors did not profile the JNI gap, so native batching as the cause is a guess.",
+    "The test used one CPU workload and no LLMs, so the authors do not rank topologies in general."
+   ],
+   "glossary": [
+    {
+     "meaning": "Java Native Interface, a way for Java code to call native libraries.",
+     "term": "JNI"
+    },
+    {
+     "meaning": "NVIDIA inference server that runs many model types and batches requests.",
+     "term": "Triton"
+    },
+    {
+     "meaning": "An engine that serves large language models on GPUs.",
+     "term": "vLLM"
+    },
+    {
+     "meaning": "A standard gRPC and HTTP protocol for model inference, also called the Open Inference Protocol.",
+     "term": "KServe V2"
+    },
+    {
+     "meaning": "Inference that runs in a second container on the same host as the workflow.",
+     "term": "Co-located inference"
+    }
+   ],
+   "lessons": [
+    "Keep model placement a configuration choice, so teams can change topology without a model rewrite.",
+    "Version the workflow and engine artifacts together, and validate their tensor contract before publish.",
+    "Deploy and roll back coupled services as one group.",
+    "Benchmark with captured production traffic and report which causes you did not verify."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Researchers export SavedModel or TorchScript files and package them with the workflow.",
+      "The JVM calls LibTorch or TensorFlow through JNI bindings, so data moves between Java heap and native memory.",
+      "Request threads, worker pools and inference threads compete for the same cores.",
+      "Native memory can grow while the Java heap looks healthy, and the OS then kills the process."
+     ],
+     "name": "JNI in-process inference"
+    },
+    {
+     "detail": [
+      "The workflow inference step called a dedicated cluster over gRPC.",
+      "A control plane deployed the model to the cluster and wrote the cluster address into the workflow.",
+      "The cluster had to be ready before the workflow could load.",
+      "The custom proto differed from KServe V2, so the server converted tensors to the engine format on every request."
+     ],
+     "name": "Model Scoring Service"
+    },
+    {
+     "detail": [
+      "The library reads the declared model format and writes the layout the chosen engine needs.",
+      "It runs at publish time, so the training team does not hand-build engine repositories.",
+      "Both artifacts share one version, which keeps the workflow and the engine model in step."
+     ],
+     "name": "Packaging library"
+    },
+    {
+     "detail": [
+      "The control plane deploys the two clusters together.",
+      "Health checks between them decide when traffic can flow.",
+      "If one cluster fails, both roll back.",
+      "A canary step compares new builds with production using shadow traffic before promotion."
+     ],
+     "name": "Gated deployment"
+    },
+    {
+     "detail": [
+      "An offline job runs the workflow and inference artifacts together before publish.",
+      "Publish fails when the tensor contract does not match.",
+      "Performance tests replay captured production traffic and can tune engine settings such as batching and threading."
+     ],
+     "name": "Pre-publish validation and replay testing"
+    }
+   ],
+   "numbers": [
+    "About 1 million requests per second across hundreds of model types and versions.",
+    "The benchmark request averaged about 16 MB and 55,000 candidates.",
+    "At 120 requests per second, JVM/JNI served 89, with p99 near 7.9 seconds and about 1.7% errors.",
+    "The network hop added about 2 ms to a 681 ms p50.",
+    "Remote inference trailed co-located by 161 ms at p50 with equal CPUs.",
+    "In run 2, chunk size fell from 8,000 to 6,000 items, and model instances per pod rose from 24 to 32.",
+    "Remote then reached p50 609 ms and p99 2,345 ms, using 296 CPUs against 256."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 16,
+  "published": "2026-12-11",
+  "score": 7.9,
+  "scoredAt": "2026-12-12T01:05:55Z",
+  "summary": [
+   "Netflix first ran model inference inside the JVM through JNI bindings to native libraries.",
+   "This gave one deployable artifact, but all inference shared CPU, memory and scaling with the serving application.",
+   "A later Model Scoring Service moved inference to separate gRPC clusters, but it needed strict deploy order and a custom API.",
+   "The new unified service uses one control plane, the KServe V2 protocol and a pluggable engine such as Triton or vLLM.",
+   "In a test with 120 requests per second, the JNI setup served only 89 and had a p99 near 7.9 seconds.",
+   "Remote and co-located setups both beat JNI, and Netflix now treats placement as a deployment choice."
+  ],
+  "title": "Inference in Netflix's Model Serving: From Classical ML to LLMs",
+  "topics": [
+   "model serving",
+   "inference",
+   "platform design",
+   "benchmarking"
+  ],
+  "url": "https://netflixtechblog.com/inference-in-netflixs-model-serving-from-classical-ml-to-llms-28ba6b9b08f1",
+  "verdict": "Worth reading",
+  "why": "It shows how a large platform moved model inference through three designs and why each change happened. The benchmark compares in-process, co-located and remote serving with honest limits."
  },
  {
   "id": "planetscale-4ce55964c42f93f6",
@@ -33941,6 +34233,128 @@
   "why": "Shows how to let many teams feed one denormalized search index with declarative schemas and fold functions. Good ideas on partial updates and ownership, though it lacks failure stories and trade-off discussion."
  },
  {
+  "id": "uber-54ef23760e1ea184",
+  "company": "Uber",
+  "deep": {
+   "architecture": [
+    "Vibe is an MCP server that acts as web server, router, skill host and test harness.",
+    "It routes calls to data queries, Slack, Google Docs and other Uber MCP servers.",
+    "An agent reads the skills, then writes a spec file for the app.",
+    "A headless browser loads the app, clicks controls and reports faults.",
+    "The agent builds the code and pushes it to a staging slot.",
+    "Failed checks return to the agent for repair. Passing apps publish and can be shared."
+   ],
+   "context": [
+    "Uber staff wanted small internal tools without waiting for engineering teams.",
+    "Vibe lets an employee describe an app in a prompt and get a working, shared tool.",
+    "Early designs hit limits in query speed, storage layout and database scale."
+   ],
+   "decisions": [
+    {
+     "choice": "Skills point to tools and examples instead of long instructions.",
+     "rejected": "Detailed step-by-step skills.",
+     "why": "Models improved, so short skills worked as well and cost less to maintain."
+    },
+    {
+     "choice": "Scheduled Airflow refreshes for app data.",
+     "rejected": "Live queries on page load, then a cache.",
+     "why": "Live queries timed out, and the cache left slow first loads and growing query volume."
+    }
+   ],
+   "failures": [
+    "Page-load queries timed out, and caching did not fix first-load delay.",
+    "The metadata file was rewritten on every view, so a view could collide with a publish and lower a count.",
+    "The first database design gave apps no custom indexes and did not scale for large apps.",
+    "Identity passthrough blocks sharing with customers and contractors, so that needs a new access model."
+   ],
+   "glossary": [
+    {
+     "meaning": "Model Context Protocol, a standard way for agents to call tools.",
+     "term": "MCP"
+    },
+    {
+     "meaning": "A packaged set of instructions an agent loads to do a task.",
+     "term": "Skill"
+    },
+    {
+     "meaning": "A separate test copy of an app with its own URL and data.",
+     "term": "Staging slot"
+    }
+   ],
+   "lessons": [
+    "Run data work ahead of time when page-load queries cannot meet a deadline.",
+    "Control the whole stack so agents can verify each migration end to end.",
+    "Make agents request destructive actions and make a human confirm them."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Terrablob is Uber's blob store. Each app is a set of files there.",
+      "One metadata file holds owner, name and visibility. Another points to the live version and staging slots.",
+      "Vibe keeps its own versions instead of using git. A rollback publishes an old version again, so history stays."
+     ],
+     "name": "Versioning in Terrablob"
+    },
+    {
+     "detail": [
+      "Apps first ran queries on every page load, and these timed out.",
+      "A caching primitive helped, but first loads stayed slow and query volume kept growing.",
+      "Now the agent writes SQL for a scheduled Apache Airflow job.",
+      "The agent also picks the pipeline location, designs joins and chooses where results are stored."
+     ],
+     "name": "Data freshness"
+    },
+    {
+     "detail": [
+      "Apps hold no credentials for company data.",
+      "Each call goes through the MCP Gateway as the user.",
+      "The downstream service applies its own permissions, and Vibe rejects calls without a verified person.",
+      "Agents inherit the permissions of the requester."
+     ],
+     "name": "Identity passthrough"
+    },
+    {
+     "detail": [
+      "An agent can only request a delete or transfer.",
+      "Vibe sends the owner a direct message with Confirm and Cancel buttons.",
+      "The action runs only if the owner confirms within 30 minutes."
+     ],
+     "name": "Confirmed destructive actions"
+    }
+   ],
+   "numbers": [
+    "Over 30,000 apps created, with more than 7,500 used weekly.",
+    "Builders grew from 333 to 6,181 between May and November 2026.",
+    "Agents migrated over 15,000 apps in under a week.",
+    "The database migration took two weeks and moved over 25 million rows and 100 GB.",
+    "One partner certification app saves about 100 hours a month."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 10,
+  "published": "2026-12-10",
+  "score": 7.6,
+  "scoredAt": "2026-12-11T01:06:38Z",
+  "summary": [
+   "Uber built Vibe, an internal platform where employees prompt AI agents to create apps and agentic workflows.",
+   "Vibe runs as an MCP server plus agent skills, and any agent that loads skills can use it.",
+   "Agents write a spec, push code to a staging slot, and run headless browser tests before they publish.",
+   "Live queries on page load timed out, so the team added caching and then scheduled Airflow refreshes.",
+   "Apps hold no data credentials, and every call runs under the identity of the person using the app.",
+   "Users created over 30,000 apps, and agents migrated more than 15,000 of them in under a week."
+  ],
+  "title": "From Prompt to Solution: The Platform Behind 30,000 AI-Built Apps at Uber",
+  "topics": [
+   "internal platforms",
+   "ai agents",
+   "mcp",
+   "migrations"
+  ],
+  "url": "https://www.uber.com/us/en/blog/ai-vibe-coding/",
+  "verdict": "Worth reading",
+  "why": "A product engineer sees how an internal app platform handles identity, staging, versioning and data freshness for AI-written apps. The fixes for slow queries and the storage migrations transfer well, though some sections read as adoption reporting."
+ },
+ {
   "id": "uber-669ff57d30e784e7",
   "company": "Uber",
   "deep": {
@@ -36285,6 +36699,129 @@
   "url": "https://engineering.fb.com/2025/10/16/developer-tools/branching-in-a-sapling-monorepo/",
   "verdict": "Worth reading",
   "why": "It shows why repo-wide branches fail in a monorepo and how directory branching helps. Useful for large monorepos and Git migrations."
+ },
+ {
+  "id": "netflix-2543b91ef09cd856",
+  "company": "Netflix",
+  "deep": {
+   "architecture": [
+    "An allocation service assigns each member to treatment or control as the member arrives.",
+    "The service hashes the campaign ID and member ID with MurmurHash3.",
+    "Each focal campaign has its own targeting rule that flags control members.",
+    "Bids are evaluated first. Enforcement runs after bids and before serving.",
+    "If a flagged member would see the focal ad, the system removes it and serves the next best bid.",
+    "A ghost impression is logged when a real impression would be logged."
+   ],
+   "context": [
+    "Advertisers want to know the extra effect of an ad, not only its reach.",
+    "The ad tier reaches over 250 million monthly viewers.",
+    "Non-experimental methods give unreliable answers, and geo-based tests are slow."
+   ],
+   "decisions": [
+    {
+     "choice": "Ghost ads in the live auction",
+     "rejected": "Simulated auction ghosting",
+     "why": "Simulation needs calibration that can drift. The live auction removes that error but costs more engineering."
+    },
+    {
+     "choice": "Compare all treatment members with all control members",
+     "rejected": "Compare only exposed members with control",
+     "why": "Targeting makes exposed members unrepresentative. The full comparison keeps groups equal."
+    },
+    {
+     "choice": "Withhold the ad and serve the runner-up",
+     "rejected": "Placebo ads such as a public service message",
+     "why": "A placebo changes the control experience and may change behavior."
+    }
+   ],
+   "failures": [
+    "Live-auction ghosting touches real delivery, so it is harder to build and needs close monitoring.",
+    "Survey weights fix only observable differences, so some non-response bias stays.",
+    "The post gives no accuracy figures or alert ranges."
+   ],
+   "glossary": [
+    {
+     "meaning": "A logged ad that a control member would have seen but did not.",
+     "term": "Ghost ad"
+    },
+    {
+     "meaning": "Sample ratio mismatch, where group sizes differ from the planned split.",
+     "term": "SRM"
+    },
+    {
+     "meaning": "A weight that favors members who were less likely to respond.",
+     "term": "Inverse propensity weight"
+    }
+   ],
+   "lessons": [
+    "Put randomization enforcement in one place, so the arms differ only by the thing you test.",
+    "Compare by assignment, then scale by exposure rate, to avoid selection bias.",
+    "Add automatic ratio checks to every experiment and watch their median to find platform changes."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The hash input is the campaign and member pair.",
+      "The same member gets the same arm for one campaign over time.",
+      "No member stays in control for every campaign."
+     ],
+     "name": "Stable assignment"
+    },
+    {
+     "detail": [
+      "All withholding happens in one stage after bidding.",
+      "The focal ad is treated as if it never existed.",
+      "The real runner-up wins, so the counterfactual is not simulated."
+     ],
+     "name": "Single enforcement point"
+    },
+    {
+     "detail": [
+      "Three metrics track the gap between arms over the whole experiment.",
+      "Each should move toward about 0% as traffic grows.",
+      "An alert fires when a metric leaves a tight range."
+     ],
+     "name": "Cumulative sample ratio checks"
+    },
+    {
+     "detail": [
+      "A rolling window of a few hours measures sample ratio shifts.",
+      "The team watches the median across active experiments.",
+      "A shared shift points to an upstream auction change."
+     ],
+     "name": "Rolling podding check"
+    }
+   ],
+   "numbers": [
+    "Over 250 million monthly viewers on the ad tier.",
+    "Ghost ads launched in Q4 2025, and most experiments since then passed all three monitors.",
+    "If 20% of treated members see an ad, the eligibility effect is about 5x too small.",
+    "Final results usually need 2+ weeks."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 9,
+  "published": "2026-12-07",
+  "score": 7.4,
+  "scoredAt": "2026-12-08T01:06:01Z",
+  "summary": [
+   "Netflix built a system to measure the true incremental effect of ads on its ad tier.",
+   "The method is called ghost ads. It splits eligible members into treatment and control groups.",
+   "Control members still enter the live ad auction. If the focal ad wins, the system withholds it and serves the runner-up.",
+   "The system logs a ghost impression at the same point where it logs real impressions.",
+   "Netflix tracks three cumulative sample ratio metrics and a rolling check to catch bias in running experiments.",
+   "The post also covers Brand Lift surveys with propensity weights and Conversion Lift using advertiser data."
+  ],
+  "title": "To Catch an Uplift: Measuring the Impact of Ads on Netflix",
+  "topics": [
+   "experimentation",
+   "ads",
+   "causal inference",
+   "monitoring"
+  ],
+  "url": "https://netflixtechblog.com/to-catch-an-uplift-measuring-the-impact-of-ads-on-netflix-b5f3e838b56d",
+  "verdict": "Worth reading",
+  "why": "It explains how to build a clean randomized experiment inside a live auction system, and how to monitor it for bias. The ideas on assignment, enforcement points and sample ratio checks transfer to any experimentation platform, though some details are missing."
  },
  {
   "id": "netflix-5855450024141b91",
@@ -38971,6 +39508,149 @@
   "url": "https://planetscale.com/blog/database-transactions",
   "verdict": "Worth reading",
   "why": "A clear tour of how Postgres and MySQL keep transaction views stable. It helps you reason about isolation levels and retries."
+ },
+ {
+  "id": "slack-62328132040b5a73",
+  "company": "Slack",
+  "deep": {
+   "architecture": [
+    "A task starts as a message in a Slack Code channel, which shows the conversation, diff and pull request.",
+    "The Speck backend runs each turn as a durable workflow, so deploys do not lose work.",
+    "Slack Bolt delivers events, and the agent loop comes from an open-source framework.",
+    "Transcripts go to cloud storage and session state goes to Redis.",
+    "The model picks which repositories a task needs and starts that many isolated environments.",
+    "A small sidecar in each environment gives the agent file access.",
+    "GitHub webhooks for CI, reviews and merge conflicts start new turns in the matching channel."
+   ],
+   "context": [
+    "Before Speck, engineers used a terminal agent and copied context from Slack and Jira by hand.",
+    "They also relayed questions and decisions between the terminal and Slack.",
+    "The alpha shipped in May 2026, about three months after the project began.",
+    "Its agent, state and work all lived in one remote development environment.",
+    "This limited cross-repo work and tied the system to one model family."
+   ],
+   "decisions": [
+    {
+     "choice": "Run the agent in a backend service",
+     "rejected": "Run the agent inside each session environment",
+     "why": "The old design allowed one environment per session and no cross-repo work. A backend lets the model manage many environments."
+    },
+    {
+     "choice": "One Slack Code channel per task",
+     "rejected": "Scattered thread replies",
+     "why": "Reviewers can object to a plan before a pull request exists, so debate moves from review to authorship."
+    },
+    {
+     "choice": "Build only on the public Slack Code API",
+     "rejected": "",
+     "why": "Customers and other agents can copy any Speck capability."
+    },
+    {
+     "choice": "Move the agent into a microVM",
+     "rejected": "A new environment for every agent task",
+     "why": "Per-task environments cost too much and fit human pace, so one stoppable VM holds checkout, tools and agent."
+    }
+   ],
+   "failures": [
+    "The sidecar design made sessions wait for environment startup before the agent could reply.",
+    "In late October, growth exceeded environment capacity.",
+    "Slack's own API rate limits also throttled Speck for a time.",
+    "The article gives no dollar costs and little detail on the microVM design."
+   ],
+   "glossary": [
+    {
+     "meaning": "A small service that runs next to the main program and gives it extra abilities.",
+     "term": "Sidecar"
+    },
+    {
+     "meaning": "A job whose steps are saved, so it can continue after a crash or deploy.",
+     "term": "Durable workflow"
+    },
+    {
+     "meaning": "A very small virtual machine that starts fast and can stop and restart later.",
+     "term": "MicroVM"
+    },
+    {
+     "meaning": "A long-running channel where the agent finds work, splits it, and proposes changes for human merge.",
+     "term": "Software factory"
+    }
+   ],
+   "lessons": [
+    "Keep the agent loop apart from the work environment, so one agent can use many environments.",
+    "Run each turn as a durable workflow, so deploys and restarts do not break long tasks.",
+    "Handle CI and review events as webhooks that start new turns, not as polling.",
+    "Plan for growth early, because capacity and rate limits failed at about 20x load."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Each model is one row in a table.",
+      "The same agent loop runs Anthropic and OpenAI models.",
+      "This removed the lock to one model family that the first SDK design had."
+     ],
+     "name": "Model table"
+    },
+    {
+     "detail": [
+      "The backend maps each webhook to the channel of its pull request.",
+      "It starts a turn as the pull request author.",
+      "The model can schedule a later check, ask a named person and wait, or start a subagent.",
+      "Users can switch off automatic handling for one event type, such as CI failures."
+     ],
+     "name": "Pull request follow-up"
+    },
+    {
+     "detail": [
+      "A subagent is the same agent and workflow, run in a channel thread.",
+      "It gets a narrow context for one piece of work.",
+      "The parent session can split a large task across several of them."
+     ],
+     "name": "Subagents"
+    },
+    {
+     "detail": [
+      "Speck acts with the sender's GitHub account, Slack connection and MCP tools.",
+      "Commits carry the name of the person who asked.",
+      "Speck indexes decisions from public channels for search, and it does not read private content."
+     ],
+     "name": "Authorship"
+    }
+   ],
+   "numbers": [
+    "Median first reply took 8.5 seconds, about 3x faster than the sidecar.",
+    "The custom harness was built from a written spec in under two months.",
+    "On one December day, 475 people opened 1,948 code channels.",
+    "Since October 19, 1,159 people started 35,259 code channels.",
+    "Weekly merged pull requests rose from about 1x in early October to 24x the September average.",
+    "Thanksgiving week dipped to about 11x."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 12,
+  "published": "2026-12-09",
+  "score": 7.3,
+  "scoredAt": "2026-12-11T01:06:38Z",
+  "summary": [
+   "Slack built Speck, an internal coding agent that plans, writes, reviews and merges changes inside Slack channels.",
+   "The alpha ran the Claude Agent SDK in a sidecar next to one developer checkout.",
+   "That design tied each session to one environment, one person and one branch, and it waited for environment startup.",
+   "The team moved the agent loop into a backend service, with one durable workflow per turn and Redis for session state.",
+   "Median time to first reply fell to 8.5 seconds, about three times faster than before.",
+   "Weekly merged pull requests reached 24 times the September average, and the next version runs the agent in microVMs."
+  ],
+  "title": "Speck: We moved the agent, not the work",
+  "topics": [
+   "ai agents",
+   "workflow engines",
+   "developer productivity",
+   "architecture"
+  ],
+  "url": "https://slack.engineering/speck-we-moved-the-agent-not-the-work/",
+  "verdict": "Worth reading",
+  "why": [
+   "A product engineer sees how one team moved an AI coding agent out of per-task environments into a durable backend, with the trade-offs and growth numbers.",
+   "Some parts are thin, such as cost and microVM detail, and the setup is specific to Slack."
+  ]
  },
  {
   "id": "slack-f287bf883b72dd9d",
@@ -43408,6 +44088,120 @@
   "why": "Clear before and after numbers for replacing a price cache with request-time fan-out. The POST to cacheable GET idea transfers well."
  },
  {
+  "id": "cloudflare-49ee4bdd34c704c9",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "Every repo maps to one Durable Object with its own SQLite database.",
+    "The database holds raw compressed Git objects and SQL tables for commits, trees and history.",
+    "Standard Git clients use the raw objects.",
+    "API calls such as readFile and readTree query the SQL tables directly.",
+    "Sandboxes get short-lived tokens limited to one repo.",
+    "A namespace can be pinned to the EU or US to keep processing in that region."
+   ],
+   "context": [
+    "Many teams scale Git by pointing many agents at one large repo.",
+    "Artifacts uses one repo for each project, session or task.",
+    "This needs fast repo creation, strict isolation between repos, and no cost for idle repos.",
+    "Agents also need to read files by API without starting a sandbox."
+   ],
+   "decisions": [
+    {
+     "choice": "One Durable Object per repo",
+     "rejected": "Dedicated containers or warm fileserver replicas",
+     "why": "Those cost too much and start too slowly at tens of millions of repos."
+    },
+    {
+     "choice": "Rewrite the engine in TypeScript",
+     "rejected": "The Zig engine compiled to a 100 KB WebAssembly binary",
+     "why": "Memory use depended on end-to-end streaming, not on the language, and one language is simpler."
+    }
+   ],
+   "failures": [
+    "The 128 MB memory limit still shapes the design.",
+    "Serialized writes limit write concurrency inside one repo.",
+    "The post gives no p95 or p99 latency and no push throughput numbers."
+   ],
+   "glossary": [
+    {
+     "meaning": "A Cloudflare compute unit with its own state that handles requests one at a time.",
+     "term": "Durable Object"
+    },
+    {
+     "meaning": "A copy of one commit's file tree as a single commit, without history.",
+     "term": "Shallow fork"
+    }
+   ],
+   "lessons": [
+    "Pick the isolation unit first, then let the platform give you per-unit state.",
+    "Serialized writes can replace a lock service when each unit has one owner.",
+    "Keep the schema change additive so two engines can share data during a rewrite.",
+    "Use a per-operation feature flag to roll out a rewrite without migrating data."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "A Durable Object handles one write at a time.",
+      "Pushes finish in order.",
+      "If two agents update one branch, one succeeds and the other fails cleanly.",
+      "No separate lock service is needed."
+     ],
+     "name": "Serialized writes"
+    },
+    {
+     "detail": [
+      "Objects are parsed and checked as they arrive.",
+      "The engine writes them to SQLite in small batches.",
+      "Rows stay hidden until the whole push passes checks.",
+      "Then the engine marks them visible without copying data."
+     ],
+     "name": "Streaming push"
+    },
+    {
+     "detail": [
+      "The new engine uses Web Streams and decompresses each chunk as it arrives.",
+      "It stores base objects as the exact compressed bytes the client sent.",
+      "Clones stream out, and the object list lives in SQLite, not memory.",
+      "The engine yields between chunks so reads can run during a large push."
+     ],
+     "name": "Gitty-js engine"
+    }
+   ],
+   "numbers": [
+    "More than 40 million repos after about 90 days, a 5x rise.",
+    "Over 500,000 repos created per day, with a peak near 750,000.",
+    "About 1.5 billion operations per month.",
+    "Median repo size is about 120 KB.",
+    "More than 60,000 forks per day.",
+    "Direct reads exceed 30 million per day at about 42 ms p50.",
+    "Memory limit per Durable Object is 128 MB."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 9,
+  "published": "2026-12-10",
+  "score": 7,
+  "scoredAt": "2026-12-12T01:05:55Z",
+  "summary": [
+   "Cloudflare Artifacts gives each agent task its own Git repo instead of sharing one large monorepo.",
+   "Each repo runs in its own Durable Object with an embedded SQLite database.",
+   "Writes to one repo run one at a time, so a second push to the same branch is rejected.",
+   "The team rewrote the Git engine from Zig to TypeScript and kept memory under the 128 MB limit with streaming.",
+   "Both engines ran side by side behind a feature flag, with no data migration.",
+   "Artifacts grew about 5x in 90 days to over 40 million repos, with direct reads at about 42 ms p50."
+  ],
+  "title": "Scaling Artifacts to 40 million repos",
+  "topics": [
+   "git",
+   "durable objects",
+   "sqlite",
+   "migrations"
+  ],
+  "url": "https://blog.cloudflare.com/scaling-artifacts-to-40-million-repos/",
+  "verdict": "Worth reading",
+  "why": "It shows a clear per-repo isolation design and a safe engine rewrite behind feature flags. Pricing and product news fill part of the post, and benchmarks are thin."
+ },
+ {
   "id": "cloudflare-4c1ef4b6ed44583b",
   "company": "Cloudflare",
   "deep": {
@@ -45531,6 +46325,99 @@
   "url": "https://github.blog/engineering/how-github-uses-codeql-to-secure-github/",
   "verdict": "Skim",
   "why": "It gives good ideas for releasing shared checks across thousands of repositories. The security detail is specific to Ruby and CodeQL."
+ },
+ {
+  "id": "meta-2188180bade550f5",
+  "company": "Meta",
+  "deep": {
+   "architecture": [
+    "An offline job splits each history into units by period and source, and indexes their vectors.",
+    "At request time, the system builds a query from recency, user cohort, ad category and interest topics.",
+    "A retrieval model searches the index and returns a short, varied list of units.",
+    "The ranker gets this list as features, replayed training examples, or sequence events."
+   ],
+   "context": [
+    "Ads ranking models at Meta can only use the user history that the data pipeline gives them.",
+    "The default LastN window keeps recent events and applies one cutoff to every person."
+   ],
+   "decisions": [
+    {
+     "choice": "Retrieve relevant history per request",
+     "rejected": "Linear scaling of raw history length",
+     "why": "Retrieval gave better accuracy per unit of compute."
+    },
+    {
+     "choice": "Quantized vectors with nearest-neighbor search",
+     "rejected": "Scanning the full history per request",
+     "why": "A full scan cannot fit the per-request latency budget."
+    }
+   ],
+   "failures": [
+    "The post gives no latency, sequence length or index size figures.",
+    "Year-over-year seasonal patterns are still future work."
+   ],
+   "glossary": [
+    {
+     "meaning": "A history window that keeps only the most recent N events or days.",
+     "term": "LastN"
+    },
+    {
+     "meaning": "A selection method that balances relevance against similarity to items already chosen.",
+     "term": "Maximal Marginal Relevance"
+    }
+   ],
+   "lessons": [
+    "Select relevant context before you make model inputs longer.",
+    "Add a diversity penalty when recent data repeats itself.",
+    "One retrieval system can serve inference features and training replay."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Consecutive days of activity merge into weekly units.",
+      "Each unit summarizes one data source for one period.",
+      "Larger units mean less storage and fewer search candidates."
+     ],
+     "name": "Time-based chunking"
+    },
+    {
+     "detail": [
+      "Selection uses Maximal Marginal Relevance.",
+      "Candidates score for fit with the query, minus similarity to units already picked.",
+      "This stops repeated recent behavior from filling every slot."
+     ],
+     "name": "Diversity-aware retrieval"
+    }
+   ],
+   "numbers": [
+    "1% click-through rate lift on Facebook Feed and Reels ads.",
+    "1.2% conversion rate lift.",
+    "5 to 10 times better modeling return than linear history scaling."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 8,
+  "published": "2026-12-04",
+  "score": 6.9,
+  "scoredAt": "2026-12-06T01:05:10Z",
+  "summary": [
+   "Meta ads ranking models usually see only the last N user events.",
+   "This cutoff drops older signals such as seasonal shopping habits.",
+   "Meta now treats long history as a retrieval problem, like a RAG pipeline.",
+   "Each ad request builds a query, and a retrieval model picks a small, varied set of old history units.",
+   "The ranker gets these units as embeddings, replayed training examples or sequence events.",
+   "The post reports a 1% click-through lift on Facebook Feed and Reels, with 5 to 10 times better compute return than longer raw sequences."
+  ],
+  "title": "Meta Long Memory Search Modeling: How Meta Is Scaling Extended History Context for Ads Recommendation Modeling",
+  "topics": [
+   "recommendation systems",
+   "retrieval",
+   "ml infrastructure",
+   "feature engineering"
+  ],
+  "url": "https://engineering.fb.com/2026/12/04/ml-applications/meta-long-memory-search/",
+  "verdict": "Skim",
+  "why": "Shows how to treat long user history as a retrieval problem, with chunking, diversity-aware selection and an async index. The post gives few hard numbers, so it is useful mostly as a design pattern."
  },
  {
   "id": "meta-6a8d51049e32b398",
@@ -50595,6 +51482,133 @@
   "why": "Shows how to profile live code without stopping it, with two real fixes. Product specific, but the habits transfer."
  },
  {
+  "id": "cloudflare-635cc92de2e97649",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "The skill is a code harness that calls a model only for judgment steps.",
+    "Scripts first read the repo and report how many agents will run and how long it will take.",
+    "Code splits the repo into small units, and each unit gets a read-only reviewer.",
+    "A later pass follows leads that cross units.",
+    "A separate checker tests every finding against the source.",
+    "Scripts join linked findings into chains and rank the report by severity."
+   ],
+   "context": [
+    "Cloudflare first shipped a security-audit skill as a prompt for a frontier model.",
+    "The model had to cover every attack class and track its own coverage.",
+    "Models also invented evidence, such as a claimed exploit run that never happened."
+   ],
+   "decisions": [
+    {
+     "choice": "Put the workflow in code and keep the model for review and checking",
+     "rejected": "A prompt-driven audit where the model plans and tracks coverage",
+     "why": "Prompts ask but cannot enforce, so coverage and reporting needed code."
+    },
+    {
+     "choice": "Use an independent checker that proves each finding from source",
+     "rejected": "A voting step across model opinions",
+     "why": "A second model once agreed with a false exploit claim."
+    },
+    {
+     "choice": "Drop the list of about ten change patterns called lenses",
+     "rejected": "",
+     "why": "It made no measurable difference on the benchmark."
+    }
+   ],
+   "failures": [
+    "Both missed bugs sat in third-party library code that the skill did not read.",
+    "The post gives no false positive rate.",
+    "The line between usable findings and primitives may be wrong sometimes.",
+    "Some bugs only appear across units, so a separate cross-unit pass was needed.",
+    "Cost depends on repo size."
+   ],
+   "glossary": [
+    {
+     "meaning": "Code that runs and controls a model through a fixed workflow.",
+     "term": "Harness"
+    },
+    {
+     "meaning": "A rule that the code depends on and must always hold.",
+     "term": "Invariant"
+    },
+    {
+     "meaning": "A weakness that is only useful when combined with another bug.",
+     "term": "Primitive"
+    }
+   ],
+   "lessons": [
+    "When a model must follow a process, enforce the process in code and keep the model for judgment.",
+    "Check findings with a step that must show evidence, and allow it to say unclear.",
+    "Measure each added heuristic on a benchmark and remove the ones that do not help.",
+    "Run a cheap diff check on every change and a costly full check less often."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Each reviewer sees only the bug classes that match its code.",
+      "It first follows the code as written.",
+      "It then looks for checks that should exist but do not."
+     ],
+     "name": "Unit review"
+    },
+    {
+     "detail": [
+      "The checker is not a vote among models.",
+      "It must find who controls the input, what happens under that control, and which prerequisites must hold.",
+      "If it cannot settle these points, it reports unclear instead of guessing."
+     ],
+     "name": "Verification"
+    },
+    {
+     "detail": [
+      "Findings split into bugs usable now and primitives that need another bug first.",
+      "Linked weaknesses become one chain, rated by what the chain reaches.",
+      "The report names the easiest link to break."
+     ],
+     "name": "Chaining"
+    },
+    {
+     "detail": [
+      "Diff review runs on each change, and Cloudflare runs it on every internal merge request.",
+      "Incremental audits read only changed code and cost about one fifth of a full audit.",
+      "Full audits suit releases and large features."
+     ],
+     "name": "Run modes"
+    }
+   ],
+   "numbers": [
+    "Full audit of a typical service costs about $15 to $100 in model spend.",
+    "Test on 10 fixed bugs from 10 repos cost about $190, or $19 per repo.",
+    "One run found 7 of 10 bugs fully and the critical part of an eighth.",
+    "Two runs agreed on nearly 90% of known bugs, against about 50% for the next open source tool.",
+    "Benchmark has 451 cases from 90 advisories in 90 open source projects."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 10,
+  "published": "2026-12-09",
+  "score": 6.6,
+  "scoredAt": "2026-12-10T01:06:01Z",
+  "summary": [
+   "Cloudflare released a new version of its security-audit skill for coding agents.",
+   "The first version let the model run the whole audit, and results changed from run to run.",
+   "The new version moves planning, splitting, merging and reporting into scripts, and the model only reviews and verifies.",
+   "A separate checker re-reads the source for each finding and can answer unclear.",
+   "On 10 known bugs, one run fully found seven and the critical part of an eighth, at about $19 per repo.",
+   "Two runs agreed on nearly 90% of known bugs, against about 50% for the next open source tool."
+  ],
+  "title": "Open-sourcing the new security-audit skill: Built from the bugs we found and the ones we missed",
+  "topics": [
+   "ai agents",
+   "security review",
+   "testing",
+   "developer productivity"
+  ],
+  "url": "https://blog.cloudflare.com/new-security-audit-skill/",
+  "verdict": "Skim",
+  "why": "Shows why AI review needs deterministic code around the model, with real cost figures. It is a security-niche release post."
+ },
+ {
   "id": "cloudflare-99253b92ca388f52",
   "company": "Cloudflare",
   "deep": {
@@ -51375,6 +52389,91 @@
   "url": "https://planetscale.com/blog/scaling-postgres-connections-with-pgbouncer",
   "verdict": "Skim",
   "why": "A practical sizing guide for PgBouncer pool settings with worked examples. It is useful if you run Postgres, but much of it is product setup."
+ },
+ {
+  "id": "planetscale-73f91451b7faae56",
+  "company": "PlanetScale",
+  "deep": {
+   "architecture": [
+    "The policy is a gate. Version 19.0 stays in preview, then 19.1 must pass validation and a longer soak period."
+   ],
+   "context": [
+    "PlanetScale runs managed Postgres and must support every new major version for customers.",
+    "Customers want new releases fast, but major upgrades through pg_upgrade have no downgrade path.",
+    "The team compared this cycle with past ones."
+   ],
+   "decisions": [
+    {
+     "choice": "Delay GA until 19.1 passes validation",
+     "rejected": "Ship 19.0 as GA at release",
+     "why": "A bug cannot be undone by downgrade. Fixes need an upstream wait, a local patch, or a move back to 18."
+    }
+   ],
+   "failures": [
+    "Past minor releases broke the TimescaleDB extension ABI in November 2024 and substring() on non-ASCII text in February 2026.",
+    "Postgres 18 kept a high fix rate for a year."
+   ],
+   "glossary": [
+    {
+     "meaning": "A tool that upgrades a Postgres cluster to a new major version.",
+     "term": "pg_upgrade"
+    },
+    {
+     "meaning": "A time when a release runs under test load before general release.",
+     "term": "soak period"
+    }
+   ],
+   "lessons": [
+    "Treat a .0 release as untested for your own stack, even when upstream is respected.",
+    "Weigh the cost of rollback when you choose how fast to adopt a dependency.",
+    "Use history data to set rollout policy."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The team counted fixes committed to each new release branch that were not back-ported to the older branch.",
+      "For versions 13 to 17, the rate before the first minor release was about twice the later rate."
+     ],
+     "name": "Fix-rate measurement"
+    },
+    {
+     "detail": [
+      "The team must test its own extensions and community extensions on 19.",
+      "On Neki it must also test the Routers, Admin control plane and failover."
+     ],
+     "name": "Validation scope"
+    }
+   ],
+   "numbers": [
+    "208 open items closed for 19, against 59 for 18.",
+    "Four betas and two release candidates for 19, against three betas and one for 18.",
+    "First minor releases from 14.1 to 18.1 fixed 25 to over 55 bugs.",
+    "One planner regression slows planning up to 4x."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 6,
+  "published": "2026-12-09",
+  "score": 6.6,
+  "scoredAt": "2026-12-10T01:06:01Z",
+  "summary": [
+   "PlanetScale offers Postgres 19.0 only as a preview and plans GA after 19.1, expected in Q1 2027.",
+   "More than a dozen bugs appeared in the first six days, including a crash and a pg_upgrade blocker.",
+   "Major upgrades cannot roll back, so a bug in 19.0 would trap customers.",
+   "The 19 cycle closed 208 open items, against 59 for version 18, and needed four betas and two release candidates.",
+   "Historical data shows fixes come fastest before the first minor release, and some .0 bugs lasted months.",
+   "The post ends with advice on testing 19.0 on a preview database."
+  ],
+  "title": "What's the rush? Postgres 19.0 at PlanetScale",
+  "topics": [
+   "postgres",
+   "releases",
+   "upgrades",
+   "reliability"
+  ],
+  "url": "https://planetscale.com/blog/whats-the-rush-postgres-19-0-at-planetscale",
+  "verdict": "Skim",
+  "why": "A managed-database team explains why it waits for 19.1, using fix-rate data. Engineers can reuse the reasoning for upgrade policies."
  },
  {
   "id": "planetscale-d6b2d4babb475c54",
@@ -54519,6 +55618,107 @@
   "url": "https://engineering.fb.com/2026/02/11/developer-tools/the-death-of-traditional-testing-agentic-development-jit-testing-revival/",
   "verdict": "Skim",
   "why": "Introduces generating throwaway tests per code change to avoid test maintenance. The idea is worth knowing, but the post gives no measured results."
+ },
+ {
+  "id": "meta-eedcfc101b434a80",
+  "company": "Meta",
+  "deep": {
+   "architecture": [
+    "The client writes its HTTP request in binary form and encrypts it to Meta with HPKE.",
+    "A third-party relay forwards the ciphertext and sees the client IP, size and timing.",
+    "Meta's gateway decrypts the request and sees only the relay address.",
+    "The gateway checks the credential and passes the request to the feature handler.",
+    "The response returns encrypted along the same path."
+   ],
+   "context": [
+    "Meta runs private AI and link-check features in WhatsApp and Messenger.",
+    "A client IP address can help re-identify a user.",
+    "Meta also wants no way to single out one user, which it calls non-targetability."
+   ],
+   "decisions": [
+    {
+     "choice": "Use one public endpoint for all features",
+     "rejected": "",
+     "why": "Request headers carry only routing data, so the relay cannot tell which feature a user calls."
+    },
+    {
+     "choice": "Put the relay and key hosting with third parties",
+     "rejected": "",
+     "why": "Meta cannot see the IP address, and the relay cannot read the content."
+    }
+   ],
+   "failures": [
+    "Extra network hops raise round-trip time.",
+    "The post gives no detail on relay outages or fallback."
+   ],
+   "glossary": [
+    {
+     "meaning": "A standard way to encrypt a message to a public key.",
+     "term": "HPKE"
+    },
+    {
+     "meaning": "A server that forwards encrypted requests and cannot read them.",
+     "term": "Relay"
+    }
+   ],
+   "lessons": [
+    "Split who knows the sender from who reads the content.",
+    "Use short-lived credentials to prove a user is valid without naming the user."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The Anonymous Credential Service issues credentials after the client logs in over an authenticated connection.",
+      "The client later shows a credential without revealing who it is.",
+      "Each credential works for a limited number of uses, then the client fetches a new one."
+     ],
+     "name": "Anonymous credentials"
+    },
+    {
+     "detail": [
+      "Clients fetch keys and configuration from one endpoint run by a third party.",
+      "Meta signs this data and the client checks the signature.",
+      "This stops Meta from giving one user a unique key."
+     ],
+     "name": "Signed key configuration"
+    },
+    {
+     "detail": [
+      "This extension splits large messages into pieces.",
+      "The server can process and stream each piece early.",
+      "This lowers latency for long AI answers."
+     ],
+     "name": "Chunked OHTTP"
+    }
+   ],
+   "numbers": [
+    "The design follows RFC 9458, with HPKE from RFC 9180.",
+    "The post gives no latency or capacity figures."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 7,
+  "published": "2026-12-10",
+  "score": 6.4,
+  "scoredAt": "2026-12-11T01:06:38Z",
+  "summary": [
+   "Meta uses Oblivious HTTP for some WhatsApp and Messenger features to split user identity from request content.",
+   "The client encrypts each request with HPKE and sends it through a third-party relay.",
+   "The relay sees the client IP address but cannot read the request.",
+   "Meta's gateway decrypts the request and never sees the IP address.",
+   "Anonymous credentials and signed key configuration stop Meta from singling out one user.",
+   "Future work covers post-quantum HPKE and lower latency through peering and more relay providers."
+  ],
+  "title": "Oblivious HTTP (OHTTP): Raising the Bar for Privacy at Meta",
+  "topics": [
+   "privacy",
+   "security",
+   "networking",
+   "ai infrastructure"
+  ],
+  "url": "https://engineering.fb.com/2026/12/10/security/oblivious-http-ohttp-raising-the-bar-for-privacy-at-meta/",
+  "verdict": "Skim",
+  "why": "It shows a clear design for hiding user IP addresses from a backend, with a relay, signed keys and anonymous credentials. It gives no numbers, so the lessons stay at design level."
  },
  {
   "id": "netflix-ba69a65221dda900",
@@ -62236,6 +63436,145 @@
   "why": "A useful warning that session settings leak across clients in a transaction pooler. Much of the post is PlanetScale tooling, so the lasting lesson is short."
  },
  {
+  "id": "planetscale-580d3bbc12424f35",
+  "company": "PlanetScale",
+  "deep": {
+   "architecture": [
+    "Each party picks a random 256-bit secret number and keeps it private.",
+    "Each party multiplies a public base point G by the secret to get a public point.",
+    "The parties exchange the public points over the open network.",
+    "Each party multiplies the other public point by its own secret.",
+    "Both results are the same shared point, which becomes the source of AES keys.",
+    "AES then encrypts the traffic. For signatures, the signer uses the same curve with a hash."
+   ],
+   "context": [
+    "Two people must talk in private over a network that an attacker can read.",
+    "Good encryption needs confidentiality, integrity and authenticity.",
+    "Symmetric ciphers like AES are fast, but both sides need the same secret key.",
+    "Sending that key over the open network defeats the purpose."
+   ],
+   "decisions": [
+    {
+     "choice": "Use elliptic curve key exchange to share the AES key",
+     "rejected": "Send the key in plain text, or share it in advance",
+     "why": "The public points reveal nothing useful, so no prior secret is needed."
+    },
+    {
+     "choice": "Add signatures with Ed25519 on top of X25519",
+     "rejected": "Key exchange alone",
+     "why": "Key exchange gives confidentiality but not authenticity, so an attacker in the middle can still fool both sides."
+    }
+   ],
+   "failures": [
+    "The Caesar cipher keeps letter frequencies, so an attacker finds the shift quickly.",
+    "A repeated XOR key leaks the structure of the message, such as image rows.",
+    "X25519 alone allows a man-in-the-middle attack.",
+    "The post says new analysis, possibly by the NSA and AI labs, may weaken 256-bit curves such as P-256.",
+    "PlanetScale plans to retire P-256, and the post advises a move to post-quantum cryptography."
+   ],
+   "glossary": [
+    {
+     "meaning": "Plaintext is the original message and ciphertext is the scrambled form sent over the network.",
+     "term": "Plaintext and ciphertext"
+    },
+    {
+     "meaning": "A system must stay secure when everything except the key is public.",
+     "term": "Kerckhoffs's principle"
+    },
+    {
+     "meaning": "A pseudo-random bit sequence, made from a key, that is XORed with the message.",
+     "term": "Keystream"
+    },
+    {
+     "meaning": "An attacker who sits between two parties and relays or changes their messages.",
+     "term": "Man-in-the-middle"
+    }
+   ],
+   "lessons": [
+    "Ask which property you need: confidentiality, integrity or authenticity. Each needs its own tool.",
+    "Use well-known primitives and never invent a cipher.",
+    "Keep algorithms agile so you can replace a curve when new attacks appear.",
+    "Know that your SSH key and TLS sessions rest on these curves."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "XOR gives 0 for equal bits and 1 for different bits.",
+      "Applying the same key twice restores the message.",
+      "A short key repeated over a long message repeats its pattern, which leaks data.",
+      "A keystream is a pseudo-random bit sequence as long as the message, built from the key."
+     ],
+     "name": "XOR and keystream"
+    },
+    {
+     "detail": [
+      "The curve is y² = x³ + 486662x² + x over the prime 2^255 - 19.",
+      "A line through two points meets the curve at a third point.",
+      "The sum is that third point reflected over the x-axis.",
+      "Doubling a point uses the tangent line at that point."
+     ],
+     "name": "Curve point addition"
+    },
+    {
+     "detail": [
+      "Double-and-add computes kP with few steps. For example, 13P equals 8P plus 4P plus P.",
+      "The work grows with the number of bits in k, not with k itself.",
+      "Going backward from kP to k has no known fast method."
+     ],
+     "name": "Scalar multiplication"
+    },
+    {
+     "detail": [
+      "The base point G has x equal to 9.",
+      "Alicia computes A = aG and Robert computes B = bG.",
+      "Both compute Q = aB = bA, and the post demo uses a=7 and b=9.",
+      "The best known attack to find a from A takes about 2^126 steps."
+     ],
+     "name": "X25519 exchange"
+    },
+    {
+     "detail": [
+      "The signer picks a random r and computes R = rG.",
+      "A hash h covers R, the public key A and the message.",
+      "The signer sends S = r + h·a.",
+      "The verifier checks that SG equals R + hA."
+     ],
+     "name": "Ed25519 signature"
+    }
+   ],
+   "numbers": [
+    "256-bit secret numbers for X25519.",
+    "Prime field 2^255 - 19.",
+    "Best known attack about 2^126 steps as of early 2026.",
+    "Caesar cipher has only 26 possible keys.",
+    "Demo secrets a=7 and b=9."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 14,
+  "published": "2026-12-11",
+  "score": 5.6,
+  "scoredAt": "2026-12-12T01:05:55Z",
+  "summary": [
+   "The post teaches how encrypted messages work, using Alicia, Robert and an attacker named Evangeline.",
+   "It starts with the Caesar cipher and XOR, and shows that a repeated key leaks patterns.",
+   "Modern ciphers such as AES fix this with a keystream, but both sides still need a shared key.",
+   "Elliptic curve key exchange (X25519) solves this: each side keeps a secret number and publishes a curve point.",
+   "Both sides compute the same shared point, and an attacker would need about 2^126 steps to recover a secret.",
+   "Ed25519 signatures add authenticity, and the post ends with a warning that post-quantum cryptography is now needed."
+  ],
+  "title": "Elliptic Curve Cryptography",
+  "topics": [
+   "cryptography",
+   "security",
+   "elliptic curves",
+   "key exchange"
+  ],
+  "url": "https://planetscale.com/blog/elliptic-curve-cryptography",
+  "verdict": "Skim",
+  "why": "This is a clear tutorial on how key exchange and signatures work, with little about running real products. A product engineer gets a better mental model of TLS and SSH keys, but not a system design lesson."
+ },
+ {
   "id": "planetscale-b812cd539537c8c1",
   "company": "PlanetScale",
   "deep": {
@@ -62302,6 +63641,114 @@
   "url": "https://planetscale.com/blog/118-million-queries-per-second-on-neki",
   "verdict": "Skim",
   "why": "A short benchmark report that shows near-linear scaling of single-shard reads. It gives few details on bottlenecks or router design, so it is a skim."
+ },
+ {
+  "id": "planetscale-f49c68dbfb0c4d5b",
+  "company": "PlanetScale",
+  "deep": {
+   "architecture": [
+    "PlanetScale handles three surfaces: database endpoints, the website, and internal systems.",
+    "Key exchange comes before certificates, because recorded traffic is exposed to later decryption.",
+    "Certificate forgery needs a working attack at connection time, so it is less urgent."
+   ],
+   "context": [
+    "The NSA published an advisory on December 2, 2026 that urges a move to post-quantum cryptography.",
+    "PlanetScale serves many client libraries, so a hard cut of P-256 could break customers.",
+    "Two threats drive the work: a classical break of P-256 and future quantum attacks on recorded traffic."
+   ],
+   "decisions": [
+    {
+     "choice": "Staged removal with measurement and customer notice",
+     "rejected": "Drop P-256 everywhere at once",
+     "why": "P-256-only clients would fail. Usage data and notice let customers upgrade first."
+    },
+    {
+     "choice": "Move certificates to P-384 now",
+     "rejected": "Wait for post-quantum certificates",
+     "why": "The wait has no firm date, and P-384 removes the flagged curve today."
+    },
+    {
+     "choice": "Keep RSA-2048",
+     "rejected": "Adopt the advisory RSA-3072 minimum",
+     "why": "The team sees no credible evidence that RSA-2048 is broken."
+    }
+   ],
+   "failures": [
+    "P-256-only clients may still break when P-256 is finally removed.",
+    "The plan depends on CA and Oracle dates that are not firm."
+   ],
+   "glossary": [
+    {
+     "meaning": "A handshake that combines a classical curve with a post-quantum algorithm.",
+     "term": "Hybrid key exchange"
+    },
+    {
+     "meaning": "An attacker stores encrypted traffic and decrypts it with a future machine.",
+     "term": "Record now, decrypt later"
+    }
+   ],
+   "lessons": [
+    "Change the server default first when clients cannot change quickly.",
+    "Measure old protocol use before you raise a minimum version.",
+    "Order work by exposure, so recorded data comes before forgery risks.",
+    "Tell customers not to pin keys or CAs, because you re-key at renewal."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "libmysqlclient 8.0.34 through 9.1 offers only P-256, P-384 and P-521.",
+      "The server picks P-256 for these clients today.",
+      "PlanetScale will change the server choice to P-384 with no client change."
+     ],
+     "name": "MySQL client fallback"
+    },
+    {
+     "detail": [
+      "libpq uses OpenSSL defaults.",
+      "OpenSSL 3.5 or newer offers the hybrid X25519MLKEM768.",
+      "The server picks P-256 only when the client offers NIST curves alone."
+     ],
+     "name": "Postgres negotiation"
+    },
+    {
+     "detail": [
+      "Endpoint certificates use P-256 keys today.",
+      "They move to P-384 keys as a stop gap.",
+      "Post-quantum certificates wait for public CAs, possibly in Merkle Tree Certificate form."
+     ],
+     "name": "Certificate path"
+    }
+   ],
+   "numbers": [
+    "libmysqlclient 8.0.34 to 9.1 only offers NIST curves.",
+    "OpenSSL 3.5 or newer and Go 1.24 or newer negotiate the hybrid.",
+    "Oracle plans support in 8.4.14 in January 2027.",
+    "Post-quantum certificates expected in 2027."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 7,
+  "published": "2026-12-10",
+  "score": 5.6,
+  "scoredAt": "2026-12-11T01:06:38Z",
+  "summary": [
+   "PlanetScale will remove the P-256 curve from its TLS setup after an NSA advisory on post-quantum steps.",
+   "Public endpoints have offered hybrid post-quantum key exchange (X25519MLKEM768) to supporting clients since September 2026.",
+   "Older MySQL clients based on libmysqlclient only offer NIST curves, so PlanetScale will move them to P-384.",
+   "Postgres clients using OpenSSL 3.5 or newer already get hybrid key exchange by default.",
+   "Endpoint certificates will move from P-256 to P-384 until public CAs issue post-quantum certificates, expected in 2027.",
+   "PlanetScale keeps RSA-2048 and will measure TLS 1.2 use before it requires TLS 1.3."
+  ],
+  "title": "Retiring P-256 and moving to post-quantum TLS",
+  "topics": [
+   "tls",
+   "post-quantum",
+   "deprecation",
+   "security"
+  ],
+  "url": "https://planetscale.com/blog/retiring-p-256-post-quantum-tls",
+  "verdict": "Skim",
+  "why": "It shows how a database vendor stages a crypto change without breaking old clients, which transfers to any deprecation. Most of the detail is PlanetScale-specific client versions, so skim it."
  },
  {
   "id": "slack-07f95cc51f9b08d6",
