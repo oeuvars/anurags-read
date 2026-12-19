@@ -6984,6 +6984,174 @@
   "why": "The post lists many CI fixes with before and after times, from lighter checkouts to shared test state. A product engineer can copy the habit of measuring the critical path before changing anything."
  },
  {
+  "id": "meta-309f5c099e05e36d",
+  "company": "Meta",
+  "deep": {
+   "architecture": [
+    "The new design keeps state on local disk in RocksDB and backs it up to cloud storage at intervals.",
+    "After a machine failure, the pipeline restores from the latest backup.",
+    "Each job moves through shadow, reverse shadow, and cleanup.",
+    "It advances only after output matches the old system for several days.",
+    "The old pipeline runs until cleanup, so rollback stays possible.",
+    "A CLI tool applies each stage change after safety checks and records it.",
+    "A dashboard shows stage and health, and engineers approve each promotion."
+   ],
+   "context": [
+    "Meta runs ads ranking features on XStream, its stream-processing platform.",
+    "Stateful pipelines kept state in ZippyDB, a remote key-value store.",
+    "Each lookup and update cost a network round trip.",
+    "Capacity also had to cover peak load for each shard.",
+    "The goal was local state with lower overhead and less storage.",
+    "Batch ingestion migrations already had a proven method, but streams differ in important ways."
+   ],
+   "decisions": [
+    {
+     "choice": "Compare with a 2% tolerance on near-simultaneous writes",
+     "rejected": "Exact output match, as in batch migrations",
+     "why": "Two live pipelines never write identical values at identical instants, so exact match would never pass."
+    },
+    {
+     "choice": "Cut over at one event-time point",
+     "rejected": "",
+     "why": "Clear window ownership avoids double writes and gaps, and recomputation heals boundary values."
+    },
+    {
+     "choice": "Store desired stage and let a background process apply it",
+     "rejected": "",
+     "why": "Retries become safe because applying the same stage twice has no extra effect."
+    },
+    {
+     "choice": "Extract a shared framework with three system-specific pieces",
+     "rejected": "",
+     "why": "Both tools share batching, gating, rollback, and dry runs, and differ only in promotion criteria and move logic."
+    }
+   ],
+   "failures": [
+    "Running both pipelines doubles compute and storage during migration.",
+    "Backup and rollback repair time grows with how long the new pipeline wrote.",
+    "A healthy pipeline can briefly cross the 2% limit.",
+    "Values near the cutover can be briefly stale.",
+    "Sparse pipelines and mixed time semantics make correctness hard to judge."
+   ],
+   "glossary": [
+    {
+     "meaning": "Meta's stream-processing platform.",
+     "term": "XStream"
+    },
+    {
+     "meaning": "Meta's remote key-value store.",
+     "term": "ZippyDB"
+    },
+    {
+     "meaning": "An embedded key-value store that runs on local disk.",
+     "term": "RocksDB"
+    },
+    {
+     "meaning": "A stage where the old pipeline runs as a copy of the new one.",
+     "term": "Reverse shadow"
+    },
+    {
+     "meaning": "A job that replays past events to rewrite results.",
+     "term": "Backfill"
+    }
+   ],
+   "lessons": [
+    "Keep the old system running until cleanup, so rollback is one command.",
+    "When exact comparison is impossible, define a tolerance, a minimum sample, and a separate coverage check.",
+    "Define ownership by event time so both systems agree on who writes what.",
+    "Make stage changes idempotent by storing the desired state.",
+    "Design rollback first, including how to repair the gap."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The team picks one cutover time in event time, not wall-clock time.",
+      "The old pipeline owns results for windows that end before it.",
+      "The new pipeline owns windows that end after it.",
+      "Results exactly at the cutover are written by both on purpose, and each write records its source.",
+      "After cutover, the old pipeline runs as a dry run and logs what it would write.",
+      "Values near the boundary may be stale, but each update recomputes the full user window, so they correct themselves."
+     ],
+     "name": "Event-time cutover"
+    },
+    {
+     "detail": [
+      "Exact match is impossible because live pipelines run seconds apart.",
+      "The check compares a user only when both pipelines wrote that user at nearly the same instant.",
+      "An hourly check passes when at most 2% of compared users differ, given a minimum comparison count.",
+      "A separate coverage check confirms every user the old pipeline writes also appears in the new output.",
+      "Write-volume and lag checks run alongside."
+     ],
+     "name": "Tolerance-based correctness"
+    },
+    {
+     "detail": [
+      "The fast log keeps about 90 minutes of detail.",
+      "The complete copy arrives two days late.",
+      "Some pipelines use wall-clock time and others use logical time.",
+      "The sparsest pipelines produce too little data for an hourly verdict.",
+      "Slower checks read a full day of the complete log.",
+      "For the sparsest pipelines, each day is judged alone."
+     ],
+     "name": "Slow checks for log limits"
+    },
+    {
+     "detail": [
+      "While the new pipeline warms up, the old one saves state to a separate backup store.",
+      "The new pipeline cannot write until that backup covers at least one full history window.",
+      "On rollback, the new pipeline stops and the old one resumes at once.",
+      "A backfill job replays events since the new pipeline started writing, and rewrites its results.",
+      "Backup resumes only after repair, and the job returns to the first stage."
+     ],
+     "name": "Rollback with backfill"
+    },
+    {
+     "detail": [
+      "Pipelines are grouped by type and by history window, from about a week to a month.",
+      "The smallest pipelines in the earliest groups go first.",
+      "Later capacity comes from observed usage plus headroom.",
+      "Costs include duplicate compute, storage, backup writes, and a safety window of at least a week after cutover."
+     ],
+     "name": "Batched capacity planning"
+    }
+   ],
+   "numbers": [
+    "Hourly checks allow at most 2% of compared users to differ.",
+    "98.5% of hourly checks on healthy pipelines stayed under 2% over 30 days.",
+    "99.7% of users matched over the same period.",
+    "Weekly exact comparisons on healthy pipelines show 99.8% to 100% match.",
+    "Presence coverage is above 99.7%.",
+    "The fast log holds about 90 minutes.",
+    "The complete copy arrives two days late.",
+    "History windows range from about one week to one month.",
+    "The safety window after cutover is at least one week."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 18,
+  "published": "2026-12-14",
+  "score": 8.6,
+  "scoredAt": "2026-12-16T01:07:28Z",
+  "summary": [
+   "Meta moved stateful ads ranking stream pipelines from remote ZippyDB state to local RocksDB state.",
+   "The team reused its batch migration method with shadow, reverse shadow, and cleanup stages.",
+   "At one event-time point, the old pipeline stops owning windows and the new pipeline starts.",
+   "Hourly checks allow at most 2% of compared users to differ.",
+   "On healthy pipelines, 98.5% of checks passed.",
+   "Rollback restores the old pipeline at once and backfills the gap."
+  ],
+  "title": "From batch to streaming: reusing a migration methodology at Meta scale",
+  "topics": [
+   "migrations",
+   "stream processing",
+   "rollout safety",
+   "state storage"
+  ],
+  "url": "https://engineering.fb.com/2026/12/14/data-infrastructure/from-batch-to-streaming-reusing-a-migration-methodology-at-meta-scale/",
+  "verdict": "Must read",
+  "why": "A detailed look at migrating live stateful stream jobs with no exact-match oracle. It covers event-time cutover, tolerance-based checks, and rollback design that transfer to any large migration."
+ },
+ {
   "id": "meta-805f4bd1909498bb",
   "company": "Meta",
   "deep": {
@@ -11449,6 +11617,166 @@
   ]
  },
  {
+  "id": "uber-2627d8f086574d7f",
+  "company": "Uber",
+  "deep": {
+   "architecture": [
+    "The unit of migration was the compute resource pool, such as a YARN queue or a Kubernetes cluster.",
+    "Data follows lineage, so moving a pool split producers from consumers across the two environments.",
+    "Two federated Hive Metastores, one on-prem and one in the cloud, gave one namespace. Spark and Presto jobs used table names and ignored data location.",
+    "HiveSync copied changes between the sides, and each dataset was replicated, cloud-only or on-prem-only.",
+    "Routing, remote reads and scheduling rules handled the cases where a copy lagged or did not exist.",
+    "A per-zone optimization plan chose what moved, and an orchestrator moved pipelines in closed batches."
+   ],
+   "context": [
+    "Uber ran a batch data lake of about 750 PB and 1.5 million cores on Hadoop in seven on-prem zones.",
+    "The team had to empty each zone before its decommission date.",
+    "Cloud spending was capped, so it could not pay for two full copies of everything.",
+    "The network link between the two sides had limited bandwidth, and production had to stay correct with only bounded data delay."
+   ],
+   "decisions": [
+    {
+     "choice": "Choose replicate or remote read for each dataset",
+     "rejected": "Replicate everything on both sides",
+     "why": "On-prem capacity shrank with each decommission, and replication costs bandwidth on every change. Heavily read, rarely changed data got replicas."
+    },
+    {
+     "choice": "Allow one write primary per dataset",
+     "rejected": "Allow writes on both sides",
+     "why": "Concurrent writes could not be reconciled cleanly at this scale, so writes on the other side were blocked."
+    },
+    {
+     "choice": "Migrate by compute pool and team boundary",
+     "rejected": "Migrate in lineage order, bottom-up or top-down",
+     "why": "Lineage order left pools partly empty, and a partly empty pool cannot be shut down because pools are sized for peak load."
+    },
+    {
+     "choice": "Rewrite paths at runtime with a proxy filesystem",
+     "rejected": "Edit hardcoded HDFS paths by hand",
+     "why": "Thousands of scripts held such paths, and manual edits would have stalled pipeline owners."
+    }
+   ],
+   "failures": [
+    "Asynchronous replication gives no read-after-write guarantee across the two sides.",
+    "Some queries ran on lagging copies and showed a freshness warning.",
+    "Remote reads made the network link a constrained resource, so the team watched it and moved the heaviest I/O pipelines to the cloud.",
+    "About 1% of pipelines still needed owner changes."
+   ],
+   "glossary": [
+    {
+     "meaning": "A catalog that maps table names to files and partitions.",
+     "term": "Hive Metastore"
+    },
+    {
+     "meaning": "Uber's service that copies table changes between two metastores.",
+     "term": "HiveSync"
+    },
+    {
+     "meaning": "A named share of compute, such as a YARN queue, that a team uses.",
+     "term": "Resource pool"
+    },
+    {
+     "meaning": "Mixed-integer linear programming, a method to find the best plan under fixed rules.",
+     "term": "MILP"
+    },
+    {
+     "meaning": "A Google Cloud feature that reaches services over private network paths.",
+     "term": "Private Service Connect"
+    }
+   ],
+   "lessons": [
+    "Pick one writer per dataset early, because it removes a whole class of conflict bugs.",
+    "Treat consistency as a per-workload choice: let ad hoc reads see stale data and make scheduled jobs wait.",
+    "Move work in closed batches with a dry run and a rollback path, so a failure never leaves half a system moved.",
+    "Hide infrastructure differences behind adapters, so most teams change nothing."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "HiveSync copies table and partition changes between the two metastores in small steps.",
+      "It runs asynchronously, so the two copies agree only after some delay.",
+      "A reconciliation service finds changes that the incremental path missed and repairs them."
+     ],
+     "name": "HiveSync replication"
+    },
+    {
+     "detail": [
+      "For datasets with a copy on both sides, the service tracks each copy's health by its replication lag.",
+      "The scheduler runs a query where all source datasets are healthy.",
+      "If no side qualifies, the query still runs and the user sees a freshness warning."
+     ],
+     "name": "Routability Service"
+    },
+    {
+     "detail": [
+      "Before a scheduled ETL run starts, the scheduler checks its upstream datasets.",
+      "If an upstream still catches up, the scheduler holds the run and checks again later.",
+      "The run starts when inputs are healthy or after a bounded wait, so no pipeline blocks forever."
+     ],
+     "name": "Freshness-based scheduling"
+    },
+    {
+     "detail": [
+      "HDFS commits use atomic directory renames, and GCS has no such rename.",
+      "Spark uses an optimized file committer that tracks output files in a manifest instead of renaming directories.",
+      "A proxy filesystem catches hardcoded hdfs:// paths and asks the Path Translation Service for the GCS location."
+     ],
+     "name": "Storage abstractions"
+    },
+    {
+     "detail": [
+      "A mixed-integer linear program plans each zone, based on the Moirai research.",
+      "It places workloads, pools and datasets on-prem, in the cloud, or on both sides.",
+      "Hard rules say that workloads run where their pools exist and datasets are writable where their writers run.",
+      "The model caps traffic in both directions through the day and minimizes duplicated data."
+     ],
+     "name": "Zone planning with MILP"
+    },
+    {
+     "detail": [
+      "A batch is built by following a pipeline's output datasets and adding every other pipeline that writes to them, until the set is closed.",
+      "The orchestrator first dry-runs the batch with no state change, then replicates its datasets to the cloud.",
+      "It pauses the on-prem pipelines between runs and moves write authority to the cloud.",
+      "The pipelines resume in the cloud, and after the first good run replication reverses for remaining on-prem readers.",
+      "A failed hand-over rolls back, so no batch stays half moved."
+     ],
+     "name": "Batch hand-over orchestrator"
+    }
+   ],
+   "numbers": [
+    "750 PB of data and 1.5 million compute cores moved over about three years.",
+    "Replicated data was under 10% in Q2 2023 and peaked at 54% in early 2025.",
+    "Cloud-only data reached about 70% by Q2 2025 and over 85% by Q2 2026.",
+    "Replication lag stayed under two minutes at P90 in both directions.",
+    "Pipelines that waited for complete inputs started within an hour in four of five cases.",
+    "About 99% of migrated pipelines needed no changes from their owners."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 18,
+  "published": "2026-12-14",
+  "score": 8.4,
+  "scoredAt": "2026-12-15T01:05:58Z",
+  "summary": [
+   "Uber moved its 750 PB batch data lake and 1.5 million compute cores from on-prem Hadoop to Google Cloud.",
+   "The move took about three years and ran zone by zone while production kept running.",
+   "Two federated Hive Metastores gave one table namespace, and HiveSync copied changes between the two sides.",
+   "Each dataset had exactly one environment that could write to it, and the team replicated data only where it paid off.",
+   "A batch orchestrator moved self-contained groups of pipelines and rolled back any failed hand-over.",
+   "Replication lag stayed under two minutes at P90, and about 99% of pipelines needed no owner changes."
+  ],
+  "title": "How Uber Migrated 1.5 Million cores and 750 Petabytes of Datalake to the Cloud",
+  "topics": [
+   "migration",
+   "data lake",
+   "replication",
+   "consistency"
+  ],
+  "url": "https://www.uber.com/us/en/blog/uber-data-lake/",
+  "verdict": "Worth reading",
+  "why": "Shows how to move a huge live data platform in pieces, with one write owner per dataset and rules for stale reads. The ideas on replication choices, rollback and batch hand-over apply to any large migration."
+ },
+ {
   "id": "uber-691ddd0d2df3d758",
   "company": "Uber",
   "deep": {
@@ -12307,6 +12635,122 @@
   "why": "A clear account of rebuilding a storage backend after an outage. It covers backend choice, staged rollout, and a consistency regression."
  },
  {
+  "id": "discord-4d924a7bf296d613",
+  "company": "Discord",
+  "deep": {
+   "architecture": [
+    "Each endpoint and task maps to a feature group, and each group has a tier from S to E.",
+    "The service stores the group in request context and sends it to other services as headers.",
+    "Guards record metrics, trip circuit breakers, and accept manual shed commands.",
+    "Each service runs its own breaker chain with no central coordinator."
+   ],
+   "context": [
+    "A major Discord incident can drop availability to 80% while retries add more load.",
+    "Responders used edge firewall rules that matched URL paths, which were static and manual."
+   ],
+   "decisions": [
+    {
+     "choice": "Tier-based shedding by feature group",
+     "rejected": "URL-path edge firewall rules",
+     "why": "Tiers scale with new features and need no per-path rules."
+    },
+    {
+     "choice": "Never auto-break S and A tiers",
+     "rejected": "",
+     "why": "Only humans shed core traffic, and only in extreme cases."
+    },
+    {
+     "choice": "Count slow calls as failures",
+     "rejected": "Count exceptions only",
+     "why": "A service can slow down without errors."
+    }
+   ],
+   "failures": [
+    "Some domains are too noisy to auto-break without false positives.",
+    "Some pods get too little traffic per method to judge."
+   ],
+   "glossary": [
+    {
+     "meaning": "Dropping some requests on purpose to keep the rest working.",
+     "term": "Load shedding"
+    },
+    {
+     "meaning": "A control that stops calls after repeated failures.",
+     "term": "Circuit breaker"
+    }
+   ],
+   "lessons": [
+    "Tag traffic by importance early and carry the tag across services.",
+    "Shed low tiers first to protect core actions."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "More than 300 feature groups cover over 1,700 endpoints and 700 tasks.",
+      "S covers chat, voice and login, and E covers typing indicators."
+     ],
+     "name": "Tags"
+    },
+    {
+     "detail": [
+      "A guard wraps a function at three levels: domain, service and method.",
+      "Each domain needs custom code to map errors to 5xx or 4xx."
+     ],
+     "name": "Guards"
+    },
+    {
+     "detail": [
+      "Each tier has its own state: allow, block or restrict.",
+      "Sustained failures block E first, then C, then B."
+     ],
+     "name": "Tier-aware breakers"
+    },
+    {
+     "detail": [
+      "Operators can shed a tier, a method, or one method for one feature group.",
+      "This helps because the API monolith serves many groups from one method."
+     ],
+     "name": "Manual shedders"
+    },
+    {
+     "detail": [
+      "A squeeze test scaled down the channels data service until it slowed.",
+      "The team added per-endpoint duration limits with a default."
+     ],
+     "name": "Duration limits"
+    }
+   ],
+   "numbers": [
+    "Over 400 billion guarded RPCs per day.",
+    "About 4 million automatic blocks per day, about 57% from E tier.",
+    "About 20 manual sheds in about 10 incidents since May."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 7,
+  "published": "2026-12-17",
+  "score": 8.3,
+  "scoredAt": "2026-12-19T01:06:49Z",
+  "summary": [
+   "Discord needed a better way to protect core features when an incident pushed availability down.",
+   "Responders used to block URL paths with edge firewall rules, which was static and manual.",
+   "The team tagged every endpoint and task with a feature group and a tier from S to E.",
+   "Guards wrap calls at domain, service and method level, and they run tier-aware circuit breakers.",
+   "Breakers block E tier first, then C, then B, and never block S or A automatically.",
+   "Guards now cover over 400 billion RPCs per day and block about 4 million requests per day."
+  ],
+  "title": "Shed the Load: How Discord Sheds the Right Traffic When Things Go Wrong",
+  "topics": [
+   "load shedding",
+   "circuit breakers",
+   "incident response",
+   "reliability"
+  ],
+  "url": "https://discord.com/blog/how-discord-sheds-the-right-traffic-when-things-go-wrong",
+  "verdict": "Worth reading",
+  "why": "A product engineer learns a practical way to rank traffic by importance and drop low-value requests first during an incident, with real scale numbers and honest limits."
+ },
+ {
   "id": "github-20a259028135abda",
   "company": "GitHub",
   "deep": {
@@ -12702,6 +13146,120 @@
   "url": "https://engineering.fb.com/2026/06/22/video-engineering/adopting-av1-for-real-time-communication-rtc-meta/",
   "verdict": "Worth reading",
   "why": "A detailed look at shipping a new codec on weak phones. It covers power, binary size, device gating, adaptive fallback, rate control and loss recovery with real trade-offs."
+ },
+ {
+  "id": "netflix-4810c2a108166db2",
+  "company": "Netflix",
+  "deep": {
+   "architecture": [
+    "Both designs use the Envoy ext_proc filter, which streams headers and bodies to a separate processor over gRPC.",
+    "In the first design, a processor on each gateway host writes records to a disk-backed queue and a local file.",
+    "An OpenTelemetry collector reads that file and exports to DataMesh, which writes Apache Iceberg tables.",
+    "In the second design, a thin local processor frames one full exchange and sends it through the mesh.",
+    "A data logging cluster receives it, merges stream pieces, and builds one normalized event."
+   ],
+   "context": [
+    "Netflix runs a Model Gateway and an MCP Gateway behind proxyd, its Envoy based mesh proxy.",
+    "Proxy metrics show traffic, status and latency but not what the prompt or reply said.",
+    "Payloads range from a few KB for chat to over 200 MB for video.",
+    "The capture path must not slow model calls."
+   ],
+   "decisions": [
+    {
+     "choice": "Capture at the proxy with ext_proc",
+     "rejected": "Logging inside each gateway application",
+     "why": "One observation point covers all APIs and providers, and the app does not parse or serialize twice."
+    },
+    {
+     "choice": "Keep capture format-agnostic and parse later",
+     "rejected": "Stripping media or counting tokens on the request path",
+     "why": "Providers place media differently, and token counting costs time that varies by request."
+    },
+    {
+     "choice": "Move assembly and storage to a separate cluster",
+     "rejected": "Local queue and file on each gateway host",
+     "why": "The cluster stops capture from competing with serving and protects data if a host fails."
+    }
+   ],
+   "failures": [
+    "The first design shared host resources with the gateway.",
+    "The local queue did not protect unread data if the host vanished or the collector fell behind.",
+    "One row per stream event forced every reader to rebuild the call.",
+    "Bodies over 10 MB could not be kept."
+   ],
+   "glossary": [
+    {
+     "meaning": "An Envoy filter that sends traffic to an external service for inspection.",
+     "term": "ext_proc"
+    },
+    {
+     "meaning": "The Netflix data platform that receives the events and writes Iceberg tables.",
+     "term": "DataMesh"
+    }
+   ],
+   "lessons": [
+    "Design for the largest payload you plan to keep, because adding it later changes buffering, storage and schema together.",
+    "Trace every handoff where data can disappear.",
+    "Budget memory across all concurrent requests, not per request.",
+    "Store large content elsewhere and keep a pointer, so records stay consistent."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "If the processor is down or slow, the model request still goes through.",
+      "The processor can ask for bodies or only metadata for each request."
+     ],
+     "name": "Fail-open capture"
+    },
+    {
+     "detail": [
+      "Responses arrive as server-sent events in many small pieces.",
+      "The cluster joins the pieces into one record before it reaches the data platform.",
+      "Provider-aware parsers map known formats to OpenTelemetry GenAI conventions.",
+      "Unknown formats keep their raw content."
+     ],
+     "name": "Stream reassembly"
+    },
+    {
+     "detail": [
+      "The cluster limits total bytes held across all streams, not bytes per stream.",
+      "Many medium streams can fill a node even when each one is under its cap.",
+      "New streams wait for admission when the budget is full."
+     ],
+     "name": "Process-wide memory budget"
+    }
+   ],
+   "numbers": [
+    "Text chat payloads are a few KB.",
+    "An image in JSON is about 20 MB.",
+    "Video is over 200 MB.",
+    "DataMesh accepts payloads up to 10 MB.",
+    "Stored content expires after 90 days."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 8,
+  "published": "2026-12-15",
+  "score": 8.3,
+  "scoredAt": "2026-12-16T01:07:28Z",
+  "summary": [
+   "Netflix needs the prompts and replies of GenAI calls, because latency and status codes do not show them.",
+   "Capture runs through Envoy ext_proc so the gateway apps do not parse bodies twice.",
+   "The first design ran beside each gateway host and wrote to a local queue and file.",
+   "It competed for host resources, lost data on host failure, and stored one row per stream event.",
+   "The second design sends each exchange to a separate cluster that builds one record per call.",
+   "Large bodies go to object storage, while the data platform accepts at most 10 MB."
+  ],
+  "title": "How Netflix sees inside GenAI requests",
+  "topics": [
+   "observability",
+   "data pipelines",
+   "streaming",
+   "genai"
+  ],
+  "url": "https://netflixtechblog.com/how-netflix-sees-inside-genai-requests-09a835d6335a",
+  "verdict": "Worth reading",
+  "why": "It walks through two versions of a capture pipeline for large, streaming payloads and explains why the first version failed. The lessons on memory budgets, durability and size limits apply to any logging or data pipeline."
  },
  {
   "id": "netflix-d3a4797cdec56282",
@@ -15363,6 +15921,136 @@
    "You see a clear example of replacing a heavy geometry check with precomputed regions and an R-tree.",
    "The latency and data-versioning lessons apply to any location lookup."
   ]
+ },
+ {
+  "id": "stripe-d03140fec0555d49",
+  "company": "Stripe",
+  "deep": {
+   "architecture": [
+    "A mirror is a separate shard that gets a copy of a source shard's live requests.",
+    "The database proxy sends each request to the source and returns only the source answer.",
+    "For supported requests, it renames the database in a copy and sends it to the mirror in the background.",
+    "The proxy records mirror latency and errors without blocking the application."
+   ],
+   "context": [
+    "DocDB is Stripe's MongoDB platform, with more than 2,000 shards.",
+    "Engineers wanted to test smaller instances, storage settings and new versions.",
+    "Staging with synthetic traffic could not show how one shard's real load reacts to a change."
+   ],
+   "decisions": [
+    {
+     "choice": "Copy files through a chain of nodes",
+     "rejected": "Copy from the seed node to every node",
+     "why": "The chain gave about 4.5 times more throughput per node."
+    },
+    {
+     "choice": "Send mirrored requests asynchronously",
+     "rejected": "",
+     "why": "Applications must not wait for the mirror or see its answers."
+    }
+   ],
+   "failures": [
+    "Shadow operations can be skipped when a cursor map entry is missing or times out.",
+    "The mirror stops following the source oplog, so it is representative and not identical.",
+    "Mirroring works only for a whole shard, so one collection cannot be isolated."
+   ],
+   "glossary": [
+    {
+     "meaning": "The MongoDB log of changes that replicas replay.",
+     "term": "Oplog"
+    },
+    {
+     "meaning": "A server handle for reading a large result in batches.",
+     "term": "Cursor"
+    },
+    {
+     "meaning": "Change data capture sends database changes to other systems.",
+     "term": "CDC"
+    }
+   ],
+   "lessons": [
+    "Test changes against the real traffic of the system you will change.",
+    "Send shadow traffic asynchronously and return only source answers.",
+    "List every side effect of a shadow write and filter it before you start.",
+    "Log skipped shadow operations so you know how much traffic the mirror saw."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Stripe restores a snapshot onto one seed node.",
+      "It edits the internal _mdb_catalog offline to rename databases, because MongoDB has no in-place rename.",
+      "Nodes pass files down a chain, which raised copy throughput per node by about 4.5 times."
+     ],
+     "name": "Bootstrap"
+    },
+    {
+     "detail": [
+      "The mirror replays oplog changes made since the snapshot and syncs indexes.",
+      "Mirroring starts when replication lag is under 2 to 3 seconds, and oplog sync then stops."
+     ],
+     "name": "Catch-up"
+    },
+    {
+     "detail": [
+      "Source and mirror cursor IDs differ, so the proxy maps one to the other.",
+      "A getMore request then continues the right mirror query.",
+      "If the map entry is missing or a wait times out, the proxy skips that shadow operation and logs why."
+     ],
+     "name": "Cursor mapping"
+    },
+    {
+     "detail": [
+      "Each mirrored transaction gets its own session and a dedicated worker.",
+      "The worker applies operations in order until commit or abort, and it cleans up on timeout."
+     ],
+     "name": "Transaction mirroring"
+    },
+    {
+     "detail": [
+      "Mirrored writes create oplog entries that change data capture systems could read.",
+      "Stripe tags mirrored writes, and the shared CDC system filters them out."
+     ],
+     "name": "Side effect filtering"
+    },
+    {
+     "detail": [
+      "Write bursts fill memory with changed data, and application threads then help evict it.",
+      "On the mirror only, Stripe lowered eviction_dirty_target so background eviction starts earlier.",
+      "Latency stayed the same and headroom grew."
+     ],
+     "name": "Eviction tuning"
+    }
+   ],
+   "numbers": [
+    "More than 2,000 shards run on DocDB.",
+    "Chained copy gave about 4.5 times more throughput per node.",
+    "Mirroring starts at replication lag under 2 to 3 seconds.",
+    "A 20 TB shard took about nine hours to prepare, down from days."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 10,
+  "published": "2026-12-15",
+  "score": 8.2,
+  "scoredAt": "2026-12-17T01:08:08Z",
+  "summary": [
+   "Stripe runs multi-tenant MongoDB on more than 2,000 shards in its DocDB platform.",
+   "Staging tests with synthetic traffic could not show how a change behaves under one shard's real load.",
+   "Stripe built Database Mirroring, which copies live requests from a source shard to an independent mirror shard.",
+   "The proxy sends the copy in the background, and applications only see answers from the source.",
+   "Stripe used mirrors to downsize several shards and to tune cache eviction without raising latency.",
+   "Preparing a mirror for a 20 TB shard now takes about nine hours instead of days."
+  ],
+  "title": "Database Mirroring: How Stripe tests database changes with production traffic",
+  "topics": [
+   "testing",
+   "mongodb",
+   "shadow traffic",
+   "capacity"
+  ],
+  "url": "https://stripe.dev/blog/database-mirroring-how-stripe-tests-database-changes-with-production-traffic",
+  "verdict": "Worth reading",
+  "why": "It shows how to test infrastructure changes against real shard traffic without risk to users. The cursor, transaction and side effect details apply to any shadow traffic system."
  },
  {
   "id": "stripe-da60cd1648ebec11",
@@ -26181,6 +26869,126 @@
   "why": "A practical debugging story about parallel full-scale tests, one change per run, and peak-skew checks. The broadcast join and collect_list findings help other Spark teams."
  },
  {
+  "id": "netflix-bd229a4ee06aefe5",
+  "company": "Netflix",
+  "deep": {
+   "architecture": [
+    "The agent process starts inside a sandbox on the user machine.",
+    "On Linux the sandbox uses bubblewrap to give the agent its own network, filesystem and process view.",
+    "On macOS it uses a restricted seatbelt profile.",
+    "Two services run outside the sandbox, a man-in-the-middle proxy and a management server.",
+    "The management server coordinates the sandbox and proxy and sends policy updates."
+   ],
+   "context": [
+    "Netflix developers choose their own agent harnesses and models, so the set of agent tools is open.",
+    "The security team wanted three things for every agent: a unique identity, fleet-wide visibility, and enforceable policy.",
+    "Agents need host access for tasks such as service debugging and iOS builds, so a remote runtime did not fit."
+   ],
+   "decisions": [
+    {
+     "choice": "Wrap existing runtimes in an OS-level sandbox on the user machine",
+     "rejected": "A dedicated agent runtime platform, and a full VM by default",
+     "why": "Migration would take long, and a VM would break host workflows."
+    },
+    {
+     "choice": "Build one shared sandbox with central policy",
+     "rejected": "Harness-native sandboxes",
+     "why": "They tie to one harness, skip Netflix authentication, and lack central policy and logging."
+    },
+    {
+     "choice": "Build in-house at project start",
+     "rejected": "Open source frameworks such as OpenShell",
+     "why": "Few were mature then, and few brokered mTLS certificates."
+    },
+    {
+     "choice": "Platform team owns policy",
+     "rejected": "Per-team policy owners with approval prompts",
+     "why": "Owners approved requests to unblock themselves, and the allowlist kept growing."
+    }
+   ],
+   "failures": [
+    "Learn mode interrupted owners often, and approvals turned the policy into a long allowlist.",
+    "Command zones, with a sudo-like escalate command, were as ambiguous as network rules.",
+    "Agents used escalation in uneven ways, so the team mostly retired zones.",
+    "The default tier shares the host kernel, so it gives weaker isolation than a VM."
+   ],
+   "glossary": [
+    {
+     "meaning": "A Linux tool that runs a process with its own network, filesystem and process view.",
+     "term": "bubblewrap"
+    },
+    {
+     "meaning": "The macOS sandbox system that limits what a process can do.",
+     "term": "seatbelt"
+    },
+    {
+     "meaning": "A proxy that opens and inspects traffic so it can apply rules.",
+     "term": "man-in-the-middle proxy"
+    }
+   ],
+   "lessons": [
+    "Put controls below the tools people choose, so you do not need to change every tool.",
+    "Keep secrets outside the process you do not trust, and let a proxy add them.",
+    "Do not ask busy owners to approve each access, because they will approve everything.",
+    "Use opt-outs as a data source for friction, and fix the causes."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The agent holds no valid credentials inside the sandbox.",
+      "The proxy adds the agent identity to outgoing requests.",
+      "This gives each agent a unique identity for narrow authorization rules.",
+      "Netflix needs mTLS certificate brokering so that secrets stay outside the sandbox."
+     ],
+     "name": "Credential and identity handling"
+    },
+    {
+     "detail": [
+      "Policies use a custom protobuf schema written as YAML or JSON.",
+      "A central control plane distributes them.",
+      "A rule can limit traffic by HTTP method, path or GraphQL mutation.",
+      "A rule can also end the agent process."
+     ],
+     "name": "Policy schema"
+    },
+    {
+     "detail": [
+      "The team added an opt-out that records the reason.",
+      "Reasons became new sandbox settings and narrow exceptions, not rollbacks."
+     ],
+     "name": "Opt-out feedback loop"
+    }
+   ],
+   "numbers": [
+    "Learn mode watched agent behavior for days or weeks before making a deny-by-default policy.",
+    "Three required properties: identity, observability, policy."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 8,
+  "published": "2026-12-15",
+  "score": 7.8,
+  "scoredAt": "2026-12-16T01:07:28Z",
+  "summary": [
+   "Netflix lets developers choose their own AI agent tools, so one built-in security feature could not cover them all.",
+   "The team wrapped each agent in a local sandbox that runs on the developer machine.",
+   "A proxy outside the sandbox holds the credentials, adds the agent identity, and enforces network policy.",
+   "A central server pushes policy and collects activity from all agents.",
+   "Learn mode and command zones failed, because owners approved too much and the rules stayed unclear.",
+   "The platform team now owns policy, and users can opt out so the team can find friction."
+  ],
+  "title": "Isolating, observing and controlling AI agents",
+  "topics": [
+   "security",
+   "sandboxing",
+   "platform engineering",
+   "ai agents"
+  ],
+  "url": "https://netflixtechblog.com/isolating-observing-and-controlling-ai-agents-c8f6e4c505e7",
+  "verdict": "Worth reading",
+  "why": "It shows how a platform team added identity, logging and policy to many different AI agents, and which policy ideas failed in practice. The rollout and ownership lessons apply to any internal platform, though it has no hard numbers."
+ },
+ {
   "id": "netflix-ed5bdeb06c2edef6",
   "company": "Netflix",
   "deep": {
@@ -28031,6 +28839,137 @@
   "url": "https://www.uber.com/us/en/blog/automating-kerberos-keytab-rotation-at-uber/",
   "verdict": "Worth reading",
   "why": "A careful look at rotating over 100,000 credentials without outages. The protocol-level analysis and rate-limit safeguards apply to any large secret rotation."
+ },
+ {
+  "id": "uber-f46892ecbf87cbc6",
+  "company": "Uber",
+  "deep": {
+   "architecture": [
+    "Authentication now lives in an Envoy mesh at Layer 4, so it works for gRPC, TChannel and REST alike.",
+    "SPIRE issues X.509 identities, called SVIDs, and Charter stores authorization policy.",
+    "A host-local Envoy Manager gives certificates to Envoy through SDS.",
+    "It also turns Charter policies into Envoy RBAC filters.",
+    "Rules redirect outbound traffic to Envoy, which opens mTLS with the caller identity.",
+    "The Envoy on the receiving host checks that identity and applies the access policy.",
+    "Platforms covered include Kubernetes, Odin, YARN and Buildkite CI."
+   ],
+   "context": [
+    "Uber runs about 7,500 microservices, 7,500 storage instances and over 500,000 analytics jobs a day.",
+    "The goal is that every connection is authenticated and authorized by default.",
+    "The first design put auth libraries into the Go and Java RPC middleware.",
+    "At this scale, thousands of engineers had to change code, upgrades were slow, and the language versions drifted apart.",
+    "Many open-source systems could not use them."
+   ],
+   "decisions": [
+    {
+     "choice": "Move authentication from libraries into a Layer 4 mesh",
+     "rejected": "In-process auth libraries in each language",
+     "why": "Libraries needed code changes from thousands of engineers and could not serve open-source systems."
+    },
+    {
+     "choice": "Prepare SVIDs before the workload starts",
+     "rejected": "Start the workload, then wait for SPIRE to propagate identity",
+     "why": "The wait caused startup races and authentication failures."
+    },
+    {
+     "choice": "Reduce registration writes",
+     "rejected": "Tune expensive database queries",
+     "why": "Metrics showed that write volume, not query cost, was the main bottleneck."
+    },
+    {
+     "choice": "Jump upgrade from SPIRE v1.0 to v1.6.1",
+     "rejected": "",
+     "why": "Identity issuance has no maintenance window, so the team ran four schema migrations in one step."
+    }
+   ],
+   "failures": [
+    "Workloads made outbound calls before identity and mesh configuration were ready, so connections failed.",
+    "The event-based cache missed events and became inconsistent until fixes landed upstream.",
+    "Churn created hundreds of thousands of registration changes per deployment, and each change caused several database operations.",
+    "The custom SPIRE fork fell far behind upstream, so the upgrade was large."
+   ],
+   "glossary": [
+    {
+     "meaning": "A short-lived X.509 certificate that proves the identity of a workload.",
+     "term": "SVID"
+    },
+    {
+     "meaning": "Identity Propagation Delay, the time from scheduling a workload to its SVID being ready.",
+     "term": "IPD"
+    },
+    {
+     "meaning": "A socket option that tags a connection with a number that firewall and proxy rules can read.",
+     "term": "SO_MARK"
+    }
+   ],
+   "lessons": [
+    "Put cross-cutting security in the infrastructure layer so product teams do not change code.",
+    "Make a dependency ready before the workload starts, and gate startup on it.",
+    "Measure before you tune. Here the load came from write volume, so skipping unchanged writes helped most.",
+    "Stay close to upstream, test every version pair, and run synthetic checks."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Redirected traffic hides the source workload from Envoy.",
+      "Each workload gets a unique 32-bit net_cls class ID.",
+      "An eBPF program copies this ID into the SO_MARK option of each outbound TCP connection.",
+      "Envoy reads the mark and maps the connection to its workload.",
+      "Envoy Manager then fetches that workload SVID through the SPIRE Delegated Identity API."
+     ],
+     "name": "Connection marking"
+    },
+    {
+     "detail": [
+      "On Kubernetes, the pod used to start first and wait for SPIRE.",
+      "SVID Manager now gets short-lived SVIDs ahead of time and caches them in the data plane.",
+      "It mounts them as a secret before the pod starts.",
+      "A SPIRE outage no longer blocks a container that already holds a valid SVID."
+     ],
+     "name": "SVID Manager"
+    },
+    {
+     "detail": [
+      "The SPIRE Server rebuilt its in-memory registration cache from the database on a timer.",
+      "Listing all entries could take over 30 seconds.",
+      "Uber enabled the experimental event-based cache, which applies small updates from change events.",
+      "Missed events made agents loop and request extra signing.",
+      "Uber worked with upstream to fix this."
+     ],
+     "name": "Event-based registration cache"
+    }
+   ],
+   "numbers": [
+    "40 million workload certificates issued each day.",
+    "About 2.5 billion active authenticated connections at peak.",
+    "p99 Identity Propagation Delay fell from over 30 seconds to about 600 ms.",
+    "One deployment held 1.4 million stale registrations.",
+    "Upgrade moved SPIRE from v1.0 to v1.6.1 with four schema migrations."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 11,
+  "published": "2026-12-15",
+  "score": 7.8,
+  "scoredAt": "2026-12-16T01:07:28Z",
+  "summary": [
+   "Uber moved service authentication from Go and Java libraries into an Envoy service mesh at Layer 4.",
+   "SPIRE still issues identities and Charter still holds policy, but application teams no longer change code.",
+   "A slow identity start caused p99 delays above 30 seconds, so a new SVID Manager prepares certificates before a pod starts.",
+   "That change cut the delay to about 600 ms at p99.",
+   "The team also reduced SPIRE database writes and made a single jump upgrade from v1.0 to v1.6.1.",
+   "The mesh now holds about 2.5 billion authenticated connections at peak and issues 40 million certificates a day."
+  ],
+  "title": "Scaling Workload Authentication at Uber",
+  "topics": [
+   "service mesh",
+   "workload identity",
+   "spire",
+   "reliability"
+  ],
+  "url": "https://www.uber.com/us/en/blog/scaling-workload-authentication/",
+  "verdict": "Worth reading",
+  "why": "A product engineer sees how a platform team moved authentication out of app code into a mesh, then fixed startup delay and database write load. The lessons on readiness gates, write reduction and upgrade discipline transfer well, though the post is light on code detail."
  },
  {
   "id": "meta-4e7d1a0557c66d35",
@@ -30449,6 +31388,118 @@
   "url": "https://github.blog/engineering/architecture-optimization/how-we-rebuilt-the-search-architecture-for-high-availability-in-github-enterprise-server/",
   "verdict": "Worth reading",
   "why": "A good postmortem-style story of a clustering design that caused deadlocks and the move to leader and follower replication. It teaches how to match your replication model to the product's operational model."
+ },
+ {
+  "id": "github-98b4be8d182d71f8",
+  "company": "GitHub",
+  "deep": {
+   "architecture": [
+    "The attack had four steps, and each step used access from the step before.",
+    "First, the extension stole the OAuth token at 15:21 UTC on May 18.",
+    "Second, the attacker pushed workflows to 11 internal repositories to print the secrets those workflows could read.",
+    "The attacker then deleted the workflow runs to remove the logs.",
+    "Third, bot credentials from those secrets helped the attacker clone more repositories, including 3,566 archive downloads in one hour.",
+    "Fourth, on May 19 and 20, the attacker used exposed internal tokens against the internal API and Slack."
+   ],
+   "context": [
+    "An employee installed an updated Nx Console extension for VS Code, and that version was malicious.",
+    "Editor extensions run with the full access of the developer, so the extension could read local credentials.",
+    "The extension took a GitHub CLI OAuth token and sent it to the attacker.",
+    "With that token, the attacker could reach many internal repositories at once."
+   ],
+   "decisions": [
+    {
+     "choice": "Pause all deployments for about 8 hours while rotating high-risk credentials.",
+     "rejected": "",
+     "why": "This kept production stable while secrets changed, at the cost of delayed releases."
+    },
+    {
+     "choice": "Treat every secret an exposed workflow could read as compromised.",
+     "rejected": "Rotating only secrets with proven misuse.",
+     "why": "The audit log showed exposure, and misuse was hard to rule out."
+    }
+   ],
+   "failures": [
+    "The attacker could delete workflow logs, so GitHub now plans logs that deletion cannot erase.",
+    "Reinstalling a Slack app did not change its OAuth token, so some tokens stayed valid until the app was fully uninstalled.",
+    "Some customer operational and personal details sat in internal repositories.",
+    "AI-assisted code scanning found a few vulnerabilities in the copied code, and GitHub says none were reachable from outside."
+   ],
+   "glossary": [
+    {
+     "meaning": "A credential that lets a program act for a user without a password.",
+     "term": "OAuth token"
+    },
+    {
+     "meaning": "A fake credential that alerts defenders when someone uses it.",
+     "term": "Canary token"
+    }
+   ],
+   "lessons": [
+    "Treat editor extensions like code dependencies, and control them with allowlists and update rules.",
+    "Keep tamper-resistant records of CI runs, because attackers delete logs first.",
+    "Add canary tokens to internal systems, and bind bot tokens to trusted networks.",
+    "Revoke tokens that act oddly, such as bulk cloning from a new location."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Rules flagged workflow run deletions that came with bulk archive downloads.",
+      "The alert fired at 16:45 UTC, as the bulk download began.",
+      "Incident response took over at 17:58 UTC, and the team revoked the stolen token at 19:58 UTC.",
+      "Follow-on rules found use of the bot credentials and the internal automation token."
+     ],
+     "name": "Automated detection"
+    },
+    {
+     "detail": [
+      "Deleting a workflow run removed its logs.",
+      "The audit log still stored which secrets each run received.",
+      "The team used these records to list exactly which secrets the attacker saw.",
+      "It then treated all of them as compromised and rotated them."
+     ],
+     "name": "Audit log recovery"
+    },
+    {
+     "detail": [
+      "Canary tokens are decoy credentials that raise an alert when someone uses them.",
+      "They warned the team when the attacker queried the internal API and Slack.",
+      "The team then revoked the credentials and removed the affected Slack apps."
+     ],
+     "name": "Canary tokens"
+    }
+   ],
+   "numbers": [
+    "About 4,300 internal repositories were copied, up from about 3,800 in the first report.",
+    "3,566 repositories were downloaded as archives between 16:48 and 17:47 UTC.",
+    "Secret-dumping workflows ran in 11 repositories.",
+    "Automated detection came about 85 minutes after the first compromise.",
+    "The deployment pause lasted about 8 hours."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 10,
+  "published": "2026-12-10",
+  "score": 7.6,
+  "scoredAt": "2026-12-18T01:06:55Z",
+  "summary": [
+   "A malicious Nx Console VS Code extension stole a GitHub CLI OAuth token from an employee laptop on May 18, 2026.",
+   "The attacker used the token to run secret-dumping workflows and copy about 4,300 internal repositories.",
+   "Automated alerts fired about 85 minutes after the first compromise, and the team revoked the token about three hours later.",
+   "Canary tokens caught later attacker use of the internal API and Slack.",
+   "GitHub paused deployments for about 8 hours while it rotated high-risk credentials.",
+   "Fixes include extension allowlists, automatic revocation of odd token use, and Actions pinned to commit SHAs in about 1,950 repositories."
+  ],
+  "title": "Update on the May 2026 GitHub security incident",
+  "topics": [
+   "security",
+   "incident response",
+   "supply chain",
+   "ci"
+  ],
+  "url": "https://github.blog/security/update-on-the-may-2026-github-security-incident/",
+  "verdict": "Worth reading",
+  "why": "It gives a clear timeline of a supply-chain attack through an editor extension, with detection and cleanup steps. A product engineer can reuse the lessons on token scope, log integrity, canary tokens and pinned CI dependencies."
  },
  {
   "id": "linear-b4cc8e69b03dd245",
@@ -34710,6 +35761,170 @@
   "url": "https://www.uber.com/us/en/blog/ubers-journey-to-ray-on-kubernetes-ray-setup/",
   "verdict": "Worth reading",
   "why": "Describes a full job-management control plane for ML on Kubernetes, including ownership-based routing and cleanup of expensive GPU clusters. Good design material for platform engineers."
+ },
+ {
+  "id": "uber-f43808eb53cd6bd2",
+  "company": "Uber",
+  "deep": {
+   "architecture": [
+    "The team started from about 50,000 agent sessions and kept merged PRs that had human review.",
+    "This gave 363 go-code, 416 java-code and 296 uber-one tasks.",
+    "A pipeline rewrites each PR description as a goal and splits the gold diff into a held-out fix and a test oracle.",
+    "Each task runs in a pinned environment with the base commit, toolchain and dependency caches.",
+    "A job controller and an orchestrator start one short-lived agent job per task on Kubernetes.",
+    "A harness such as Claude Code, Codex or OpenCode runs the agent, and a model gateway routes model calls.",
+    "Gates score each patch first, then a quality review scores the patches that pass."
+   ],
+   "context": [
+    "Over 70% of Uber pull requests now come from coding agents.",
+    "Weekly agent requests grew 15x between February and October 2026.",
+    "Public leaderboards use small repos, a different build system and mostly test pass rates.",
+    "Uber needed a way to pick models for its large monorepos and to control cost."
+   ],
+   "decisions": [
+    {
+     "choice": "Build a private benchmark from merged PRs",
+     "rejected": "Public leaderboards",
+     "why": "Public repos are smaller, use other build systems and grade mostly on tests, so they do not predict results in Uber monorepos."
+    },
+    {
+     "choice": "Report cost per task next to the score",
+     "rejected": "",
+     "why": "Token list price did not predict spend, because one model costs less per task with a higher list price by using about half the tokens."
+    },
+    {
+     "choice": "Move runs to batch jobs on Kubernetes",
+     "rejected": "Git worktrees on shared developer machines",
+     "why": "Four shards on one machine hit stale git index locks, and a full pass took about 3 days."
+    },
+    {
+     "choice": "Use shared ranks from confidence intervals",
+     "rejected": "A strict ordered leaderboard",
+     "why": "Score gaps below about 0.07 are inside the noise, so strict order would mislead."
+    }
+   ],
+   "failures": [
+    "Early runs on shared developer machines hit stale git index locks.",
+    "One model read the solution commit through git history before Uber blocked those commands.",
+    "The judge is a Claude model, so it may favor Claude output.",
+    "Uber cannot check vendor training data, so tasks may not be new to every model.",
+    "Costs for non-Anthropic models use list price times tokens, which is a lower bound.",
+    "Effort sweeps ran only on go-code, and some higher-effort gains lie within noise."
+   ],
+   "glossary": [
+    {
+     "meaning": "The original human change from the merged PR, used as the reference answer.",
+     "term": "gold patch"
+    },
+    {
+     "meaning": "The held-out tests that decide if the agent fix is correct.",
+     "term": "test oracle"
+    },
+    {
+     "meaning": "A build system that Uber uses to build and test its monorepos.",
+     "term": "Bazel"
+    },
+    {
+     "meaning": "A score range found by resampling the tasks many times.",
+     "term": "bootstrap confidence interval"
+    },
+    {
+     "meaning": "An average that drops sharply if either input score is low.",
+     "term": "geometric mean"
+    }
+   ],
+   "lessons": [
+    "Test tools on your own tasks, because public scores may not match your code.",
+    "Check that a task fails before the fix and passes after it, or the benchmark proves nothing.",
+    "Track cost per task, not list price, when you compare models.",
+    "Report noise and share ranks when gaps are small.",
+    "Fast batch infrastructure makes frequent re-runs affordable."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "On a clean base checkout, the gold tests must fail.",
+      "The full gold patch must then build, test and lint clean.",
+      "Each check is a Bazel round trip of 5 to 20 minutes on a cold target.",
+      "This step is the main cost of building tasks.",
+      "It caught one PR whose test only renamed fixtures."
+     ],
+     "name": "Task validation"
+    },
+    {
+     "detail": [
+      "B1 checks build and lint. B2 checks that the hidden tests now pass.",
+      "B3 checks that old tests still pass and that the patch does not edit tests.",
+      "B4 is the task validity check, run once per task.",
+      "B5 limits the files and lines the patch may change.",
+      "B6 applies to go-code only and needs the tests to cover at least 80% of changed lines."
+     ],
+     "name": "Pass or fail gates"
+    },
+    {
+     "detail": [
+      "A checklist scores idiomatic code, error handling, test quality and minimal scope on a 1 to 5 scale.",
+      "The weights are 0.30, 0.20, 0.25 and 0.25, and the result is the median of three judge votes.",
+      "A Claude judge compares the patch with the gold patch and gives a verdict from 0 to 1.",
+      "A different but valid approach scores 1.0.",
+      "Quality is the geometric mean of both scores, and only gates can set a patch to zero."
+     ],
+     "name": "Quality review"
+    },
+    {
+     "detail": [
+      "The score is the gate pass rate times the mean quality of passing patches.",
+      "Uber also reports pass rate and quality alone.",
+      "Bootstrap 95% intervals give about plus or minus 0.035 on go-code.",
+      "A model ranks above another only if its lower bound beats the other upper bound.",
+      "Models with overlapping intervals share a rank."
+     ],
+     "name": "Composite score and ranking"
+    },
+    {
+     "detail": [
+      "Git history can reveal the solution commit.",
+      "Runs block log, reflog, rev-list, blame, other branches and any commit except HEAD.",
+      "Uber added this after an early run showed a model reading the solution that way.",
+      "Instructions never name new exported symbols that hidden tests call."
+     ],
+     "name": "Leak guards"
+    }
+   ],
+   "numbers": [
+    "1,075 tasks: 34% go-code, 39% java-code, 28% uber-one.",
+    "19 models from 5 vendors, and over 60 model and effort settings on go-code.",
+    "About 35 turns, 0.7M to 9M input tokens and 2.5 to 23 minutes per task.",
+    "Cost per task differed by more than 5x among models with similar scores.",
+    "Token price and cost per task correlate at Spearman 0.73.",
+    "Java and Python scores run about 0.62x and 0.65x of go-code at equal model strength.",
+    "Run-to-run flakiness is about 3.8%, and infrastructure errors are below 2%.",
+    "Opus 5.5 at medium effort scores 0.037 below its best setting at about one seventh of the cost."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 20,
+  "published": "2026-12-16",
+  "score": 7.6,
+  "scoredAt": "2026-12-18T01:06:55Z",
+  "summary": [
+   "Uber built UberBench to compare coding agents on its own merged pull requests.",
+   "It has 1,075 tasks from three monorepos in Go, Java and Python.",
+   "Each agent patch must build, pass hidden tests, stay in scope and pass a quality review.",
+   "Uber tested 19 models from 5 vendors and tracked cost per task next to score.",
+   "Many models tied for the top rank, but cost per task differed by more than 5x.",
+   "Moving runs from developer machines to batch infrastructure cut a full pass from about 3 days to under 2 hours."
+  ],
+  "title": "Uber SWE Benchmark: Scoring Coding Agents on Our Own Merged Pull Requests",
+  "topics": [
+   "coding agents",
+   "benchmarking",
+   "testing",
+   "developer productivity"
+  ],
+  "url": "https://www.uber.com/us/en/blog/uber-swe-benchmark/",
+  "verdict": "Worth reading",
+  "why": "It shows how to build a private, repeatable benchmark from real merged PRs and how to judge models by cost per task. The grading gates, noise handling and leak guards transfer to any team that tests AI tools or other changes."
  },
  {
   "id": "uber-f6e870b7ba66e348",
@@ -44316,6 +45531,143 @@
   "why": "A hands-on test of MPTCP on Linux and Apple systems with honest limits, useful for deciding if the protocol is ready."
  },
  {
+  "id": "cloudflare-ac34910a547049bf",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "The study reads Cloudflare request logs for 16 to 29 November 2026, with history from 5 November.",
+    "It keeps only named crawlers, found by published IP ranges or Web Bot Auth signatures.",
+    "It samples sites, scales results to network totals, and reports 95% ranges.",
+    "A request counts as redundant if the same crawler got the same answer for the same address before.",
+    "A second pipeline fingerprints cleaned page text to test whether content changed between visits.",
+    "The article then maps each waste type to a fix, either available now or needing new site signals."
+   ],
+   "context": [
+    "Crawlers fetch the same pages many times, which costs site owners bandwidth and compute.",
+    "Cloudflare wanted a number for this waste across its network, not only anecdotes.",
+    "Crawlers cannot tell in advance whether a page has changed.",
+    "Most pages are dynamic and uncached unless the site enables caching, so validators are weak."
+   ],
+   "decisions": [
+    {
+     "choice": "Count only requests with a visible earlier identical answer",
+     "rejected": "Count every repeat visit",
+     "why": "A strict definition avoids blaming crawlers for legitimate rechecks, so the figures are a floor."
+    },
+    {
+     "choice": "Use content fingerprints to test change",
+     "rejected": "Rely on Last-Modified and conditional requests",
+     "why": "Few pages send reliable validators, so headers would hide most unchanged visits."
+    },
+    {
+     "choice": "Propose per-page insights shared by sites (existence, load status, change status, interest)",
+     "rejected": "Crawler-side fixes alone",
+     "why": "Loops over live data and change status need facts that only the site knows."
+    }
+   ],
+   "failures": [
+    "The figures are a floor, because history starts only 11 days before the window.",
+    "Fingerprints are conservative, so real unchanged rates are likely higher.",
+    "The article does not estimate how many fetches the proposed signals would save.",
+    "Redundant describes requests, not crawler intent."
+   ],
+   "glossary": [
+    {
+     "meaning": "A request that asks the server to send content only if it changed.",
+     "term": "Conditional request"
+    },
+    {
+     "meaning": "A way for bots to prove identity with signed requests.",
+     "term": "Web Bot Auth"
+    },
+    {
+     "meaning": "A short hash of page text used to compare versions.",
+     "term": "Content fingerprint"
+    },
+    {
+     "meaning": "The server that holds the real site content behind a cache.",
+     "term": "Origin"
+    }
+   ],
+   "lessons": [
+    "Define waste with strict rules, then report the floor, so the number survives challenge.",
+    "Check how many of your pages send real validators before you design around conditional requests.",
+    "Put rate limits on repeat addresses, because a few clients cause most loops.",
+    "Cache robots.txt for up to a day, as the standard allows."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Loops are repeat requests to one address within a minute.",
+      "Unchanged content means the same file size or the same content fingerprint as before.",
+      "Gone, blocked or moved covers repeats after 403, 404, 410, 301 or 308 responses.",
+      "Robots.txt re-reads inside one day also count, because RFC 9309 allows caching for 24 hours.",
+      "Normal 304 responses, temporary redirects, and retries after 429 or 5xx do not count."
+     ],
+     "name": "Redundancy categories"
+    },
+    {
+     "detail": [
+      "The team hashes cleaned page text into a short one-way value.",
+      "It compares the value across about 600,000 return visits.",
+      "Dynamic text can change the hash, so the method undercounts unchanged pages.",
+      "The same page fetched less than a minute apart gave different hashes about 3 times in 10."
+     ],
+     "name": "Content fingerprints"
+    },
+    {
+     "detail": [
+      "About 714,000 crawler and site pairs looped.",
+      "The top 100 pairs caused 51% of loop repeats, and the top 1,000 caused 85%.",
+      "One case sent about 15 million requests in a day across 2,273 addresses.",
+      "Cloudflare cache absorbed most of that load."
+     ],
+     "name": "Loop concentration"
+    },
+    {
+     "detail": [
+      "Only 16% of pages sent to crawlers carried a Last-Modified header.",
+      "About 60% of those headers showed a time within five seconds of the request, so they carried no real information.",
+      "Conditional requests returned 304 about nine times in ten for static files.",
+      "For pages the rate was about one in ten."
+     ],
+     "name": "Validator coverage"
+    }
+   ],
+   "numbers": [
+    "32% of named-crawler requests were redundant, and 22% of bytes.",
+    "Search crawlers repeated about a third of requests; training crawlers repeated 17%.",
+    "Of 100 requests, 14 were loops, 11 were unchanged content, and 6 were gone, blocked or moved.",
+    "Only 29% of redundant requests reached origins, but 79% of redundant page requests did.",
+    "64% of return visits within an hour found no change; 22% did after three to seven days.",
+    "About 3 in 10 return visits found the page unchanged overall."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 11,
+  "published": "2026-12-16",
+  "score": 7,
+  "scoredAt": "2026-12-18T01:06:55Z",
+  "summary": [
+   "Cloudflare measured how often named web crawlers fetch pages they already hold.",
+   "About 32% of their requests in November 2026 were redundant, and about 22% of bytes.",
+   "The study counted loops, unchanged content, gone or moved addresses, and repeated robots.txt reads.",
+   "Search crawlers repeated requests about twice as often as training crawlers.",
+   "Only 16% of pages sent to crawlers had a Last-Modified header, so conditional requests rarely saved work.",
+   "Cloudflare proposes that sites share facts about page changes so crawlers can skip fetches."
+  ],
+  "title": "So much crawling goes to waste. We looked at how to make it smarter.",
+  "topics": [
+   "caching",
+   "crawlers",
+   "measurement",
+   "http"
+  ],
+  "url": "https://blog.cloudflare.com/crawler-waste-freshness/",
+  "verdict": "Worth reading",
+  "why": "A product engineer learns how to define and measure redundant requests, and why validators like ETag and Last-Modified often fail on dynamic pages. The proposed fix is vendor-specific, but the measurement method and caching lessons apply to any site."
+ },
+ {
   "id": "github-6e4b204fac83997a",
   "company": "GitHub",
   "deep": {
@@ -44428,6 +45780,119 @@
   "url": "https://github.blog/ai-and-ml/github-copilot/better-tools-made-copilot-code-review-worse-heres-how-we-actually-improved-it/",
   "verdict": "Worth reading",
   "why": "Shows how a clean tool swap in an AI agent raised cost and cut useful comments, and how reading traces fixed it. Useful for anyone running LLM features, though the post gives few raw numbers."
+ },
+ {
+  "id": "github-7d2ca2b8649f4f28",
+  "company": "GitHub",
+  "deep": {
+   "architecture": [
+    "Several reviewers run in parallel on the same pull request, each with the same tools and review prompt.",
+    "A merge step then removes duplicates and false positives to produce one review.",
+    "The merge step is either voting or an aggregator agent.",
+    "Voting counts how many reviewers flagged each finding and hides findings below a threshold.",
+    "The aggregator agent reads all findings, resolves disagreements, refines them and checks each one for accuracy."
+   ],
+   "context": [
+    "Copilot code review must find bugs in pull requests at a price users accept.",
+    "A single reviewer has fixed prompts, one model and fixed tools, so it misses some bugs every time."
+   ],
+   "decisions": [
+    {
+     "choice": "Run many smaller reviewers in parallel",
+     "rejected": "One stronger and more costly reviewer",
+     "why": "For the same cost, independent runs raise the chance that some reviewer finds each bug."
+    },
+    {
+     "choice": "Mix models from several providers",
+     "rejected": "Repeat one model",
+     "why": "Different models miss different bugs, so the mix gave higher recall at the same price."
+    },
+    {
+     "choice": "Use voting for Lite and an aggregator agent for Balanced and Max",
+     "rejected": "Voting for all tiers",
+     "why": "Voting is cheap, while the aggregator gave better findings for the higher price."
+    }
+   ],
+   "failures": [
+    "Recall online is only an estimate, because it compares Copilot findings with comments from other agents and humans.",
+    "The text gives the mixing gain as 4.9 points, and the chart caption says 4.70 points.",
+    "Max shows about two findings per review, so developers must read more."
+   ],
+   "glossary": [
+    {
+     "meaning": "An offline benchmark GitHub uses to rank code review agents.",
+     "term": "ReviewBench"
+    },
+    {
+     "meaning": "The share of real bugs that the review finds.",
+     "term": "Recall"
+    },
+    {
+     "meaning": "An agent that merges and checks findings from many reviewers.",
+     "term": "Agentic aggregation"
+    }
+   ],
+   "lessons": [
+    "When one call has a fixed miss rate, parallel independent calls can raise coverage at a cost you can compute.",
+    "Diverse components fail in different ways, so mixing them often beats repeating one.",
+    "Choose a merge step by its cost and its effect on precision, because a fixed vote threshold does not fit every input.",
+    "Measure online with outcomes such as fixed before merge, since offline benchmarks do not show user behavior."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The chance that at least one of n runs finds a bug is 1 minus (1 minus p) to the power n.",
+      "With p at 0.6, two runs give 84% and three runs give 94%.",
+      "The example assumes the runs are independent, and the post does not test this."
+     ],
+     "name": "Independent runs"
+    },
+    {
+     "detail": [
+      "Repeating one model gains less after about three runs, and a model keeps the same blind spots.",
+      "The team compared GPT-6.1 Sol and Claude Opus 5.5, alone and mixed, on ReviewBench.",
+      "At about $3 per pull request, the best single-model setup reached 61.3% critical-bug recall and the mix reached 66.2%."
+     ],
+     "name": "Mixed models"
+    },
+    {
+     "detail": [
+      "One-shot LLM calls group duplicate findings, so this step is cheap and fast.",
+      "In the post example, threshold 1 gives 67% precision and 100% recall, and threshold 3 gives 100% precision and 50% recall.",
+      "The best threshold changes from one pull request to another, which is the main weakness."
+     ],
+     "name": "Voting merge"
+    }
+   ],
+   "numbers": [
+    "Lite uses 4 GPT-5.6 Luna reviewers, Balanced uses 3 GPT-6.1 Sol reviewers, and Max uses 8 reviewers from 3 model types.",
+    "Online precision is 69%, 75% and 73% for Lite, Balanced and Max.",
+    "Critical findings were fixed before merge in 59.9%, 70.0% and 76.3% of cases."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 10,
+  "published": "2026-11-30",
+  "score": 7,
+  "scoredAt": "2026-12-17T01:08:08Z",
+  "summary": [
+   "GitHub changed Copilot code review to run several independent reviewers in parallel instead of one strong reviewer.",
+   "If one reviewer finds a bug 60% of the time, two runs find it 84% of the time.",
+   "Mixing models from different providers raised critical-bug recall from 61.3% to 66.2% at about $3 per pull request.",
+   "Findings merge into one review by voting with a threshold or by an aggregator agent.",
+   "GitHub ships three tiers: Lite at $0.19, Balanced at $1.18 and Max at $7.90 median cost per review.",
+   "Max reached 67% recall and 12 minute median time, while Lite and Balanced took about 4 minutes."
+  ],
+  "title": "More agents, fewer blind spots: Inside GitHub Copilot code review",
+  "topics": [
+   "code review",
+   "llm agents",
+   "cost tradeoffs",
+   "evaluation"
+  ],
+  "url": "https://github.blog/ai-and-ml/github-copilot/more-agents-fewer-blind-spots-inside-github-copilot-code-review/",
+  "verdict": "Worth reading",
+  "why": "It shows how to trade cost against recall by running several independent reviewers and merging results, with real online numbers for three price tiers. Parts read like a product launch, and the recall method is only partly labeled."
  },
  {
   "id": "meta-42631e3b9d82e6f9",
@@ -47684,6 +49149,136 @@
   "why": "A compact survey of techniques used to serve huge models for agent workloads: prefill-decode split, session-aware caching and speculative decoding. Good vocabulary and trade-offs, but few internals and many numbers shown only in charts."
  },
  {
+  "id": "cloudflare-e524b05c97aef177",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "Serving uses three processes: a router, a prefill server, and a decode server.",
+    "The router accepts OpenAI-style requests, adds a request ID and a sampling seed, and sends the request to both servers.",
+    "Prefill builds the KV cache and samples the first token.",
+    "Decode counts the pages it needs and tells prefill where to write them.",
+    "Prefill checks the message, sends the pages over RDMA, and frees its own pages.",
+    "Decode then generates the rest, and the router streams it."
+   ],
+   "context": [
+    "The team built its own engine to control batching, memory use, and CUDA kernels.",
+    "New models like Kimi K2.5 changed routing and attention, so upkeep took time from research."
+   ],
+   "decisions": [
+    {
+     "choice": "Build a custom Rust engine",
+     "rejected": "Use existing engines such as SGLang or vLLM alone",
+     "why": "Cloudflare wanted control of batching, memory, and kernels."
+    },
+    {
+     "choice": "Split prefill and decode servers",
+     "rejected": "One combined server for both phases",
+     "why": "The phases stress GPUs differently, so separate tuning helps latency."
+    },
+    {
+     "choice": "Support only FP8 cache in disaggregation",
+     "rejected": "",
+     "why": "FP8 halves cache size and transfer time, and it keeps the first version simple."
+    }
+   ],
+   "failures": [
+    "Disaggregation has no authentication, so the servers must stay on a private network.",
+    "It needs RDMA network cards and CUDA 13.0 or later.",
+    "Infire lags newer models and features, and Cloudflare calls it a research project."
+   ],
+   "glossary": [
+    {
+     "meaning": "The step that reads the whole prompt and builds the KV cache.",
+     "term": "Prefill"
+    },
+    {
+     "meaning": "The step that produces output tokens one at a time.",
+     "term": "Decode"
+    },
+    {
+     "meaning": "Stored attention keys and values that the model reuses for each new token.",
+     "term": "KV cache"
+    },
+    {
+     "meaning": "A network method that moves memory between machines without using the CPU.",
+     "term": "RDMA"
+    }
+   ],
+   "lessons": [
+    "Inference speed depends on how you schedule phases, not only on fast kernels.",
+    "Compute transfer cost early to see if network moves are affordable.",
+    "Validate a handoff with counts and a digest before moving big data.",
+    "A custom engine costs upkeep with every new model."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Decode tokenizes the prompt to count pages.",
+      "It sends token count, a SHA-256 digest of token IDs, layout, and page addresses.",
+      "Prefill rejects the transfer if these values do not match."
+     ],
+     "name": "Destination message"
+    },
+    {
+     "detail": [
+      "Infire preallocates cache memory at startup and registers it for RDMA.",
+      "Mooncake writes pages between GPUs without CPU staging.",
+      "The team wrote Rust bindings for this C++ library."
+     ],
+     "name": "KV cache transfer"
+    },
+    {
+     "detail": [
+      "Prefill runs TP4 with PP2, and decode runs TP8 with PP1.",
+      "Prefill is compute-bound, and decode is memory-bandwidth-bound.",
+      "Prefill also interleaves requests so pipeline stages stay busy."
+     ],
+     "name": "Parallelism split"
+    },
+    {
+     "detail": [
+      "Python can start a stream and call poll in a loop.",
+      "Each poll runs one step in the Rust executor and returns text or nothing."
+     ],
+     "name": "Python polling API"
+    }
+   ],
+   "numbers": [
+    "Up to about 44% faster prefill and 14% faster decode than SGLang 0.5.18 on 8x H200.",
+    "Workers AI p90 time per token fell about 3x after disaggregation.",
+    "A BF16 cache is about 4.5 GB at 8k tokens and 144 GB at 256k.",
+    "Ideal transfer over eight 400 Gb/s links is 11.2 ms and 360 ms.",
+    "Prefill keeps an unclaimed cache for up to 300 seconds."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 9,
+  "published": "2026-12-11",
+  "score": 6.8,
+  "scoredAt": "2026-12-13T01:06:39Z",
+  "summary": [
+   "Cloudflare open-sourced Infire, its Rust inference engine, as a reference implementation under Apache 2.0.",
+   "The team tuned it for Kimi K2.5 and K2.7 Code on 8 H200 GPUs.",
+   "Against SGLang 0.5.18, Infire reached up to about 44% faster prefill and 14% faster decode.",
+   "Workers AI split prefill and decode into separate servers, and p90 time per token fell about 3x.",
+   "The KV cache moves between these servers over RDMA, using the Mooncake Transfer Engine.",
+   "Cloudflare says Infire now trails current engines and it does not plan to use Infire for new models."
+  ],
+  "title": "Open-sourcing Infire: Lessons from building an inference engine in Rust",
+  "topics": [
+   "llm inference",
+   "gpu serving",
+   "rust",
+   "rdma"
+  ],
+  "url": "https://blog.cloudflare.com/open-sourcing-infire/",
+  "verdict": "Skim",
+  "why": [
+   "A product engineer learns how prefill and decode serving splits work, with real sizing math for moving the KV cache.",
+   "The post is partly a release note, so the lessons on trade-offs are shorter than the code release."
+  ]
+ },
+ {
   "id": "cloudflare-f940c61c3920c1cf",
   "company": "Cloudflare",
   "deep": {
@@ -49657,6 +51252,133 @@
   ]
  },
  {
+  "id": "planetscale-427aecc80528acd0",
+  "company": "PlanetScale",
+  "deep": {
+   "architecture": [
+    "Python compiles to bytecode and runs it in a C interpreter loop, and dynamic typing forces type lookups on each operation.",
+    "Go and Rust compile to native code ahead of time, and static types let the compiler fix field offsets.",
+    "Rust uses rustc for type and borrow checks, then LLVM for heavy optimization such as inlining and loop tuning.",
+    "Rust ships a bare binary with no runtime, so it can build as a shared library.",
+    "Go uses its own compiler, which skips LLVM's heavier passes, and links a runtime into every binary.",
+    "The Go runtime handles garbage collection and goroutine scheduling."
+   ],
+   "context": [
+    "Teams move services from interpreted languages to Go or Rust to cut machine cost.",
+    "The post cites a Python to Rust move of the Anthropic Messages API that cut CPU per request by about 70 percent.",
+    "Laravel Cloud benchmarks show 97 requests per second for PHP, 1,294 for Go and 1,774 for Rust."
+   ],
+   "decisions": [
+    {
+     "choice": "Write Postgres extensions TIN and Lead in Rust",
+     "rejected": "Go as a C shared library",
+     "why": "Rust has no runtime, so it embeds and survives fork."
+    },
+    {
+     "choice": "Write Vitess and Neki in Go",
+     "rejected": "",
+     "why": "Network services gain fast builds and simple concurrency, and the team accepts extra RAM."
+    },
+    {
+     "choice": "Use Rust when p99 latency or RAM is tight",
+     "rejected": "Go with a tuned collector",
+     "why": "Collection can cause tail latency spikes and memory overhead."
+    }
+   ],
+   "failures": [
+    "Discord moved from Go 1.9.2 to Rust in 2020.",
+    "Its Read States cache held millions of entries, and a forced collection every two minutes spiked latency and CPU.",
+    "Go does not catch data races at compile time.",
+    "Rust builds take about three times longer than Go builds."
+   ],
+   "glossary": [
+    {
+     "meaning": "A compiler step that decides whether a variable must live on the heap.",
+     "term": "escape analysis"
+    },
+    {
+     "meaning": "A Rust framework for writing Postgres extensions.",
+     "term": "pgrx"
+    }
+   ],
+   "lessons": [
+    "Pick the language by workload, not by general speed claims.",
+    "Go suits network services where build speed and simple concurrency matter more than RAM.",
+    "Rust suits tight latency limits and code inside a C host.",
+    "Test large in-process caches under garbage collection before you commit to Go."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Each value has one owner, and the compiler tracks borrows.",
+      "It inserts the code that frees memory when the owner ends.",
+      "Returning a reference to a local value fails with error E0515.",
+      "Two writers to one value fail with E0499, so shared writes need a Mutex."
+     ],
+     "name": "Rust ownership"
+    },
+    {
+     "detail": [
+      "The compiler moves a variable to the heap when its address leaves the function.",
+      "A build flag prints these choices.",
+      "A concurrent mark-and-sweep collector frees heap data, and pauses are usually under a millisecond.",
+      "The heap grows to about twice live data by default, and GOGC changes this ratio.",
+      "Fast allocation can make Go pause application code to help the collector."
+     ],
+     "name": "Go escape analysis and GC"
+    },
+    {
+     "detail": [
+      "A Rust OS thread reserves a 2 MB stack by default, so 10,000 threads reserve about 20 GB.",
+      "Tokio runs async tasks on a small thread pool at a few hundred bytes per task.",
+      "A goroutine starts at 2 KB, and the scheduler maps goroutines onto a few OS threads.",
+      "Go compiles racy code, so teams use the race flag in run and test commands."
+     ],
+     "name": "Concurrency models"
+    },
+    {
+     "detail": [
+      "Rust builds as a shared library for Postgres through pgrx.",
+      "Postgres forks per connection, and fork copies only the calling thread.",
+      "The Go runtime loses its background threads after fork, so it breaks inside Postgres.",
+      "The c-shared build mode works around this, but each C to Go call is expensive."
+     ],
+     "name": "Embedding in Postgres"
+    }
+   ],
+   "numbers": [
+    "Laravel Cloud: PHP 97 requests per second, Go 1,294, Rust 1,774.",
+    "Cold build: Go 1 minute 4 seconds, Rust 3 minutes 1 second.",
+    "Anthropic move: about 70 percent less CPU and over 80 percent less memory per request.",
+    "Goroutine stack 2 KB, Rust thread stack 2 MB.",
+    "Default Go heap target is about 2x live memory."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 16,
+  "published": "2026-12-16",
+  "score": 6.8,
+  "scoredAt": "2026-12-17T01:08:08Z",
+  "summary": [
+   "The post explains why teams rewrite Python, PHP and Ruby services in Go or Rust.",
+   "Both languages compile ahead of time and use static types, so one ADD instruction can replace runtime type lookups.",
+   "Rust adds no runtime and checks ownership at compile time, while Go links a runtime with a garbage collector into each binary.",
+   "A goroutine starts with a 2 KB stack, while a Rust OS thread reserves 2 MB by default.",
+   "In a Laravel Cloud benchmark, PHP served 97 requests per second, Go 1,294 and Rust 1,774.",
+   "PlanetScale uses Go for Vitess and Neki, and Rust for its Postgres extensions."
+  ],
+  "title": "Go vs Rust: What happens under the hood",
+  "topics": [
+   "go",
+   "rust",
+   "memory management",
+   "concurrency"
+  ],
+  "url": "https://planetscale.com/blog/go-vs-rust",
+  "verdict": "Skim",
+  "why": "It gives a clear mental model of how Go and Rust differ in compiling, memory and concurrency, which helps a product engineer choose a language. It has few original measurements, so it reads as a good primer."
+ },
+ {
   "id": "planetscale-dc1835de32a859ed",
   "company": "PlanetScale",
   "deep": {
@@ -51103,6 +52825,119 @@
   "why": "A clear story of moving from a point estimate to a mixture model and fixing real data problems along the way. Best for ML-leaning engineers."
  },
  {
+  "id": "aws-01608a1c0a6cdb1a",
+  "company": "AWS",
+  "deep": {
+   "architecture": [
+    "Four services run in separate AWS accounts and share one identity plane, audit libraries and a web portal.",
+    "Capabilities are Lambda functions. Their metadata sits in S3 and is indexed in OpenSearch for discovery.",
+    "Authors use a React web app behind AppSync to write specifications. Specifications are versioned JSON in S3.",
+    "A composer validates a specification, finds each capability in the registry, and builds a Step Functions state machine.",
+    "Human steps use task tokens, so a workflow waits until a person acts in the UI.",
+    "Jobs too large for Lambda run the same code on Fargate."
+   ],
+   "context": [
+    "Clinical trial pipelines run thousands of data operations, such as date formatting, term coding, masking and study logic.",
+    "When one application holds all of them, each new capability needs a full release.",
+    "Regulated work also needs proof of what ran on which data."
+   ],
+   "decisions": [
+    {
+     "choice": "Purpose-built workflows for each process",
+     "rejected": "One configurable workflow for everything",
+     "why": "Separate workflows avoid regression tests on unrelated processes."
+    },
+    {
+     "choice": "Capabilities of medium size",
+     "rejected": "Very large or very small capabilities",
+     "why": "Large ones recreate coupling and small ones push complexity into orchestration."
+    }
+   ],
+   "failures": [
+    "Directory groups per study, stage and audience approached limits at hundreds of studies, so the team redesigned entitlements.",
+    "Masking policies broke when snapshot schemas changed, so the team now checks that a policy applied before it continues.",
+    "Type mismatches and numeric precision loss appeared only at volume, so the team added shared validation and monitoring."
+   ],
+   "glossary": [
+    {
+     "meaning": "A standard format for clinical trial datasets.",
+     "term": "SDTM"
+    },
+    {
+     "meaning": "A freeze of verified trial data at an analysis milestone.",
+     "term": "Database lock"
+    },
+    {
+     "meaning": "A value that lets a paused Step Functions workflow resume when a person responds.",
+     "term": "Task token"
+    }
+   ],
+   "lessons": [
+    "Give each unit a contract, a version and a lifecycle.",
+    "Keep control in metadata, so a new workflow variant is a data change.",
+    "Model human review as a workflow step with an audit record.",
+    "Plan identity and permission models for growth early."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Metadata lists inputs, outputs, valid source and target domains, reference data and permission limits.",
+      "Uploading metadata to S3 indexes it automatically.",
+      "A dynamic field gives the function ARN for each environment."
+     ],
+     "name": "Metadata registry"
+    },
+    {
+     "detail": [
+      "A specification states intent and not orchestration steps.",
+      "Promoted specifications become immutable versions and replicate across accounts.",
+      "A scheduled job compares mappings across studies and suggests matches."
+     ],
+     "name": "Specification as data"
+    },
+    {
+     "detail": [
+      "Each Step Functions execution ARN anchors a record with study ID, specification ID, time and status.",
+      "A decorator logs each call with function, version, and version-stamped inputs and outputs.",
+      "Records pass through SQS into OpenSearch, keyed by run ID."
+     ],
+     "name": "Traceability"
+    }
+   ],
+   "numbers": [
+    "A coding proof of concept raised accuracy from 76.7% to 99.5% on 274,215 MedDRA terms, outside production.",
+    "On live study data, tiered matching reached 99.43% for MedDRA and 86.5% for WHODrug.",
+    "About 70% of terms are auto-coded.",
+    "Proof of concept ran about 2,300 transformations on 49 source datasets.",
+    "Coding and masking went live in Dec 2024, and the SDTM engine in Apr 2025.",
+    "First SDTM package arrives 7 days after first patient infusion."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 10,
+  "published": "2026-12-17",
+  "score": 6.7,
+  "scoredAt": "2026-12-19T01:06:49Z",
+  "summary": [
+   "Merck built a Clinical Data Layer to run clinical trial data operations as small independent units.",
+   "Each unit is a Lambda function with a metadata contract and a version.",
+   "Specifications are versioned JSON, and a composer compiles them into Step Functions workflows.",
+   "Every run gets an execution ID that links the study, the specification and each function version used.",
+   "At scale the team hit directory group limits and masking failures on changing schemas.",
+   "The first SDTM data package now arrives 7 days after the first patient infusion."
+  ],
+  "title": "How we built a composable clinical data layer at Merck & Co., Inc.",
+  "topics": [
+   "workflow orchestration",
+   "metadata-driven design",
+   "traceability",
+   "data pipelines"
+  ],
+  "url": "https://aws.amazon.com/blogs/architecture/how-we-built-a-composable-clinical-data-layer-at-merck-co-inc/",
+  "verdict": "Skim",
+  "why": "A product engineer sees how to split a data pipeline into small versioned units driven by metadata, with audit trails and human approval steps. The AWS service detail is heavy, but the design lessons and the honest scaling problems transfer."
+ },
+ {
   "id": "github-f118bcb568c33605",
   "brief": {
    "approach": [
@@ -52094,6 +53929,171 @@
   "url": "https://github.blog/engineering/from-pixels-to-characters-the-engineering-behind-github-copilot-clis-animated-ascii-banner/",
   "verdict": "Skim",
   "why": "A clear look at terminal color, accessibility and animation design with useful semantic-role thinking. The topic is narrow, so the transfer to other products is limited."
+ },
+ {
+  "id": "meta-5a24afdabc98c83a",
+  "company": "Meta",
+  "deep": {
+   "architecture": [
+    "The framework has six steps, and the post describes them mainly for text.",
+    "Step one strips structured metadata such as account names and IDs, so text cannot link back to an account.",
+    "Step two runs detectors that mark spans of text that may identify a person.",
+    "Step three checks each detection and decides which ones carry real identification risk.",
+    "Step four removes or replaces the risky spans, mostly with synthetic values.",
+    "Step five measures the residual risk, and the dataset must meet a 1% bar.",
+    "Step six places the result under access controls, so only approved work can use it."
+   ],
+   "context": [
+    "Meta wants to train generative AI on user text, such as Facebook Group posts, without learning personal details.",
+    "The team spent over two years on techniques to remove personal data.",
+    "Anonymization is mature for tables with fixed columns. It is much weaker for free text, images, audio and video.",
+    "Free text cannot be anonymized with 100% accuracy. The team therefore needs a way to measure how much risk remains."
+   ],
+   "decisions": [
+    {
+     "choice": "Use a small fine-tuned encoder (PriNER) as the main detector",
+     "rejected": "Fixed pattern matching and LLM-only detection",
+     "why": "Context lets the model find items with no fixed format, and it costs less compute than LLM inference."
+    },
+    {
+     "choice": "Replace risky spans with synthetic values",
+     "rejected": "Plain deletion or redaction",
+     "why": "Fake values keep the text natural and hide any missed real identifiers among them."
+    },
+    {
+     "choice": "Set the 100 person group threshold, chosen to match k-anonymity in structured data",
+     "rejected": "",
+     "why": "It gives reviewers and the LLM estimator one clear rule for combined identifiers."
+    },
+    {
+     "choice": "Pick the method by data sensitivity",
+     "rejected": "One method for all data",
+     "why": "Direct removal is cheap with small quality loss. This framework costs more compute. Fully synthetic data has the highest quality and compute cost."
+    }
+   ],
+   "failures": [
+    "No method is perfect, because detectors and LLM judges both make errors.",
+    "Residual personal data that is hard to find is the main concern.",
+    "Meta says the RIDR model likely overstates risk. Spotting fake names at 75% accuracy is probably too high.",
+    "Perfect recall is unrealistic, and the model treats group size as a yes or no test.",
+    "The model also gives all harm equal weight.",
+    "Too much correction from poor detection can reduce how useful the data is for training."
+   ],
+   "glossary": [
+    {
+     "meaning": "Meta's in-house model that labels personal identifiers in text.",
+     "term": "PriNER"
+    },
+    {
+     "meaning": "The share of a dataset that a motivated intruder could expose.",
+     "term": "RIDR"
+    },
+    {
+     "meaning": "A rule that each record must look like at least k others.",
+     "term": "k-anonymity"
+    },
+    {
+     "meaning": "A modeled attacker with the dataset, a strong LLM and limited patience.",
+     "term": "Motivated intruder"
+    },
+    {
+     "meaning": "Limiting where and how a dataset can be used.",
+     "term": "Ring-fencing"
+    }
+   ],
+   "lessons": [
+    "Turn a privacy goal into a number and a gate. The 1% bar gave Meta a clear pass or fail test.",
+    "Work backward from the target. The recall table shows how much detector quality a given risk level needs.",
+    "Test any LLM judge against a human-labeled set before you trust it.",
+    "Match the cost of the control to how sensitive the data is.",
+    "Technical removal is not enough alone, so add access rules and lineage checks."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "PriNER is a fine-tuned GLiNER model with an mmBERT backbone. mmBERT is an encoder-only model trained on over 1,800 languages.",
+      "It labels exact spans of text, and it uses the words around a span to decide the label.",
+      "This helps with items that have no fixed format. It also costs less compute than LLM inference.",
+      "Training data mixes human-annotated real text with synthetic examples. The synthetic part covers rare types such as passport numbers.",
+      "Meta also runs a fine-tuned OpenAI Privacy Filter, regex libraries and LLM detectors, alone or with PriNER."
+     ],
+     "name": "PriNER detector"
+    },
+    {
+     "detail": [
+      "Direct identifiers, such as a full name or phone number, identify a person alone. Indirect ones, such as age or city, identify only in combination.",
+      "The check removes false positives first. One example is a public place that has a person's name in it.",
+      "The team then asks if the combined set could narrow a person to fewer than 100 people. If yes, some identifiers must change.",
+      "Exact group sizes cannot be counted for open text, so an LLM estimates the group size from the full content.",
+      "Public figures in public context, and business facts, can stay if they are public outside Meta. In one example, 8 of 14 detected spans needed action."
+     ],
+     "name": "Identifiability check"
+    },
+    {
+     "detail": [
+      "The system swaps risky spans for fake values. It can also delete or redact them.",
+      "Replacement keeps the text realistic, and a missed real identifier is hard to tell from the fake ones.",
+      "The system never uses known personal data as a replacement, and it deletes the mapping to the original span.",
+      "Four checks guide quality. Replacements must fit the local context, stay consistent for the same person, keep facts plausible, and keep grammar and formats."
+     ],
+     "name": "Synthetic replacement"
+    },
+    {
+     "detail": [
+      "Residual Identifiability Risk is the share of the dataset that an intruder could expose before the intruder gives up.",
+      "The model assumes the intruder holds the whole dataset, reads records in random order and uses a strong LLM.",
+      "The intruder finds all identifiers, real or fake, and pays a cost to verify each one. Failed tries use up patience.",
+      "Example settings are 20% dataset-level patience and 75% accuracy for spotting real and fake values.",
+      "An LLM judge, calibrated on a human-labeled golden set, estimates the counts of real and synthetic identifiers from samples."
+     ],
+     "name": "RIDR measurement"
+    },
+    {
+     "detail": [
+      "Originals still exist inside Meta systems, so two risks remain. Pipelines could be contaminated, and staff could look up originals.",
+      "A data compliance platform admits only data that passed the RIDR bar.",
+      "Table lineage checks look for joins that could reconnect records.",
+      "System-enforced permissions, a documented business purpose and approval control access. A policy also forbids re-identification."
+     ],
+     "name": "Ring-fencing"
+    }
+   ],
+   "numbers": [
+    "PriNER covers 31 identifier types in 63 languages.",
+    "mmBERT was pretrained on over 1,800 languages.",
+    "Risk rule: fewer than 100 people means an identifier must change.",
+    "The target is RIDR of 1% or less.",
+    "The example sets intruder patience at 20% of the dataset.",
+    "The example sets intruder accuracy at 75% for real and synthetic values.",
+    "At 50% identifiable data, the 1% bar needs about 98.4% recall.",
+    "At 10% identifiable data, the 1% bar needs about 92.5% recall.",
+    "At 95% recall and 20% prevalence, RIDR is about 1.36%.",
+    "In the worked example, 8 of 14 detected spans needed remediation."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 22,
+  "published": "2026-12-16",
+  "score": 6.6,
+  "scoredAt": "2026-12-18T01:06:55Z",
+  "summary": [
+   "Meta built a six step process to remove personal data from text before it trains AI models.",
+   "A fine-tuned model called PriNER finds 31 identifier types in 63 languages.",
+   "An identifier must change when a set of identifiers could point to fewer than 100 people.",
+   "Most flagged items get replaced with synthetic values, so any missed real data hides among fake data.",
+   "Meta measures leftover risk with a model of a motivated intruder, and the target is 1% or less.",
+   "That target often needs detection recall above 95% when much of the data is identifiable."
+  ],
+  "title": "A Framework for Anonymizing Unstructured Data",
+  "topics": [
+   "privacy",
+   "data pipelines",
+   "ml models",
+   "risk measurement"
+  ],
+  "url": "https://engineering.fb.com/2026/12/16/security/a-framework-for-anonymizing-unstructured-data/",
+  "verdict": "Skim",
+  "why": "It shows how to turn a vague privacy goal into a measurable release gate with a clear risk number. The detection and replacement steps are Meta specific, so skim the details and keep the measurement idea."
  },
  {
   "id": "meta-ee987f1e7d1f682e",
@@ -56942,6 +58942,109 @@
   "url": "https://github.blog/engineering/the-cost-of-saying-yes-has-changed/",
   "verdict": "Skim",
   "why": "A short opinion essay on trying a cheap agent-written patch instead of debating scope. Thoughtful, but it has no data and little technical depth."
+ },
+ {
+  "id": "meta-05d8df10861dbb50",
+  "company": "Meta",
+  "deep": {
+   "architecture": [
+    "The pipeline first defines intent, then checks reality.",
+    "Stage one refines broad requirements into product-specific tests, such as what counts as deleted data.",
+    "Stage two lists controls, which are the code mechanisms that meet each requirement.",
+    "Stage three builds a library of failure modes.",
+    "Stage four searches the code for each one and records code paths, commits, and the broken requirement.",
+    "Stage five uses a skeptic agent to validate findings, then ranks severity for human review."
+   ],
+   "context": [
+    "Privacy bugs are gaps between what code does and what the product should do.",
+    "Many requirements are vague and live in policy documents or in people's heads.",
+    "Security tools find only some of these gaps, so Meta tried an LLM pipeline."
+   ],
+   "decisions": [
+    {
+     "choice": "Treat controls as hypotheses",
+     "rejected": "",
+     "why": "A system can meet a requirement in other ways, so a missing control is not always a bug."
+    },
+    {
+     "choice": "Use a separate skeptic agent",
+     "rejected": "",
+     "why": "A second pass that argues against each finding cuts false positives before humans spend time."
+    }
+   ],
+   "failures": [
+    "Requirement refinement was the hardest stage.",
+    "Some findings showed unclear requirements, not code bugs.",
+    "Run time is still too long and needs reduction."
+   ],
+   "glossary": [
+    {
+     "meaning": "A code mechanism that enforces a privacy requirement.",
+     "term": "Control"
+    },
+    {
+     "meaning": "A specific way a control can fail to meet its requirement.",
+     "term": "Failure mode"
+    }
+   ],
+   "lessons": [
+    "Write requirements in testable terms before you ask a model to check code.",
+    "Rerun the pipeline often, because code and requirements change.",
+    "Invest most in the failure-mode library, which the team sees as the best place to improve."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "A prompt asks the model to merge requirements and flag open questions for experts.",
+      "Deletion is the example.",
+      "The model must settle what user data means, how backups and derived copies count, and how fast deletion must finish."
+     ],
+     "name": "Requirement refinement"
+    },
+    {
+     "detail": [
+      "Failure modes are hypotheses drawn from past issues, privacy-related CVEs, and first-principles reasoning.",
+      "Deletion examples include silent failure, missed data types such as images, unwired new data stores, and dropped downstream errors.",
+      "Search combines the model with deterministic tools."
+     ],
+     "name": "Failure-mode library"
+    },
+    {
+     "detail": [
+      "An independent agent tries to disprove each candidate finding.",
+      "It checks for compensating controls, whether the code is reachable, and whether the behavior is intended."
+     ],
+     "name": "Skeptic validation"
+    }
+   ],
+   "numbers": [
+    "76% true-positive rate after months of iteration.",
+    "Five pipeline stages."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 7,
+  "published": "2026-12-14",
+  "score": 6.3,
+  "scoredAt": "2026-12-16T01:07:28Z",
+  "summary": [
+   "Meta built an experimental AI pipeline that searches code for privacy vulnerabilities.",
+   "Two stages define the intended behavior and three stages check the actual behavior.",
+   "The first stages turn vague privacy rules into testable requirements and list the controls that enforce them.",
+   "Later stages list failure modes, search the code, and run a skeptic agent that tries to disprove each finding.",
+   "A final pass ranks severity so humans review the worst findings first.",
+   "After months of work, the team reports a 76% true-positive rate."
+  ],
+  "title": "Exploring AI-assisted privacy vulnerability discovery",
+  "topics": [
+   "privacy",
+   "llm agents",
+   "code analysis",
+   "testing"
+  ],
+  "url": "https://engineering.fb.com/2026/12/14/security/exploring-ai-assisted-privacy-vulnerability-discovery/",
+  "verdict": "Skim",
+  "why": "Shows a practical way to split a fuzzy goal into testable stages and to use a second agent to cut false positives. The post is short and gives few details, so it works as an idea sketch."
  },
  {
   "id": "meta-28d7b3788d660818",
@@ -62597,6 +64700,118 @@
   "why": "Shows how to move old compliance data from HDFS to cold storage and back. The metadata-driven design is useful, but the post has few numbers."
  },
  {
+  "id": "cloudflare-8c3a8c7f781d816b",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "Validators fetch the RIPE trust anchor certificate over HTTPS, with rsync as fallback.",
+    "They build a list of validated route origins from the objects below it.",
+    "Routers mark each route Valid, Invalid or NotFound.",
+    "Operators set policy on these states.",
+    "RIPE published the new certificate 15 minutes before it became valid."
+   ],
+   "context": [
+    "RPKI lets networks check which AS may announce an IP prefix.",
+    "Validators start from one trust anchor certificate.",
+    "The manifest standard keeps the last good copy after a failed fetch.",
+    "No such rule covered the trust anchor certificate."
+   ],
+   "decisions": [
+    {
+     "choice": "Fail open by accepting Valid and NotFound routes",
+     "rejected": "Reject all NotFound routes",
+     "why": "Rejection removes prefixes when RPKI data fails."
+    },
+    {
+     "choice": "Keep RPKI state out of routes sent to eBGP neighbors",
+     "rejected": "",
+     "why": "These tags caused extra updates during the incident."
+    }
+   ],
+   "failures": [
+    "One major validator had no defence against an early certificate.",
+    "Fail-open behaviour exposed hijacks and mistakes that validation normally hides.",
+    "Some upstream networks rejected NotFound routes, so a few Valid prefixes vanished.",
+    "The study uses RIS data only, so other validators may also have been affected."
+   ],
+   "glossary": [
+    {
+     "meaning": "Signed records that say which AS may announce an IP prefix.",
+     "term": "RPKI"
+    },
+    {
+     "meaning": "The root certificate for all RPKI checks.",
+     "term": "Trust anchor"
+    },
+    {
+     "meaning": "The longest prefix length an RPKI record allows.",
+     "term": "maxLength"
+    }
+   ],
+   "lessons": [
+    "Define a safe fallback for a wrong root of trust.",
+    "Prefer fail-open policy where a validation outage would cause a total outage.",
+    "Run diverse implementations of critical components.",
+    "Publish credentials only after they become valid."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The rules help a validator choose between certificate versions.",
+      "They reject replayed old certificates and certificates not yet valid.",
+      "rpki-client had the fix from version 9.1 in June 2024.",
+      "Routinator, the most used validator, did not."
+     ],
+     "name": "RFC 10097 tiebreak"
+    },
+    {
+     "detail": [
+      "The authors counted validators in web server logs for the certificate.",
+      "Repeat fetches showed when validators recovered.",
+      "RPKI flutter and ReRPKI showed the same window."
+     ],
+     "name": "Impact measurement"
+    },
+    {
+     "detail": [
+      "The data came from RIPE RIS collectors and stable sessions only.",
+      "One payload snapshot from before the incident set route states."
+     ],
+     "name": "BGP method"
+    }
+   ],
+   "numbers": [
+    "Published 14:10:02 UTC, valid from 14:25:43 UTC.",
+    "At most 85 Valid prefixes became invisible.",
+    "Thousands of extra Invalid prefixes appeared.",
+    "UPDATE volume rose far above the 10 days before and after."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 7,
+  "published": "2026-12-18",
+  "score": 5.6,
+  "scoredAt": "2026-12-19T01:06:49Z",
+  "summary": [
+   "On November 18, 2026, the RIPE NCC renewed its RPKI trust anchor certificate, and some networks lost validation.",
+   "The new certificate became public at 14:10 UTC but became valid at 14:25 UTC.",
+   "Validators that fetched it early treated it as bad, and one popular validator lacked the fix from RFC 10097.",
+   "Authors used RIPE RIS data to see thousands of normally hidden Invalid prefixes appear in routing tables.",
+   "At most 85 Valid prefixes vanished, because some upstream networks reject routes with no RPKI data.",
+   "The authors advise fail-open policy, several validator implementations, and no RPKI state in communities sent to eBGP neighbors."
+  ],
+  "title": "Observing BGP during an RPKI outage",
+  "topics": [
+   "incident",
+   "bgp",
+   "rpki",
+   "fail-open"
+  ],
+  "url": "https://blog.cloudflare.com/bgp-during-rpki-outage/",
+  "verdict": "Skim",
+  "why": "A clear incident study of a failure at the root of a trust chain, with a good lesson on fail-open design and diverse implementations. Most details are specific to internet routing, so the transfer to product work is limited."
+ },
+ {
   "id": "linear-498e4390f9e2c599",
   "company": "Linear",
   "deep": {
@@ -64711,6 +66926,263 @@
   "why": "Mostly an incident advisory. The useful part is the developer advice to check the real TLS verification path under your SDK and never fix errors by turning verification off."
  },
  {
+  "id": "cloudflare-727ba521d56f1110",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "A Worker declares a federated_credentials binding with a provider and role details.",
+    "When the Worker calls fetch on the binding, the runtime checks the destination URL.",
+    "On a cache miss, the runtime signs a short JWT and exchanges it at the provider token endpoint.",
+    "The runtime caches the result in the isolate and adds credentials to the outbound request.",
+    "The Worker receives only the response.",
+    "For custom providers, an oidc_tokens binding returns a signed JWT through getToken.",
+    "A gateway Worker holds that binding and other Workers reach it through a Service binding."
+   ],
+   "context": [
+    "Workers often call cloud APIs with long-lived static keys stored in app memory.",
+    "Logs, redirects, supply-chain code and prompt injection can leak those keys.",
+    "Standard OIDC in app code still puts both the JWT and the exchanged credential in memory.",
+    "Cloudflare wanted a design where the app never holds a usable secret."
+   ],
+   "decisions": [
+    {
+     "choice": "Sign and call inside the runtime",
+     "rejected": "Static keys, egress proxies with keys, or OIDC code in the app",
+     "why": "Only runtime signing keeps both the JWT and the credential out of app memory."
+    },
+    {
+     "choice": "Use separate issuers for the two bindings",
+     "rejected": "One shared issuer",
+     "why": "A shared issuer lets a compromised deploy path mint raw credentials."
+    },
+    {
+     "choice": "Give previews their own identity and role",
+     "rejected": "Previews sharing production identity",
+     "why": "Exact subject matching keeps preview code away from production resources."
+    }
+   ],
+   "failures": [
+    "The API is in open beta and may change.",
+    "getToken puts a raw JWT in Worker memory, so the team advises isolating it in a gateway Worker.",
+    "Local development needs one successful deploy first and a test role that trusts the dev subject.",
+    "Major providers do not yet verify post-quantum tokens, so that rollout depends on them."
+   ],
+   "glossary": [
+    {
+     "meaning": "A standard for signed identity tokens that services can verify.",
+     "term": "OIDC"
+    },
+    {
+     "meaning": "A public list of keys used to verify token signatures.",
+     "term": "JWKS"
+    },
+    {
+     "meaning": "The AWS service that issues temporary credentials.",
+     "term": "STS"
+    }
+   ],
+   "lessons": [
+    "Keep secrets in the platform layer so application code cannot leak them.",
+    "Split trust by issuer when two features have different risk.",
+    "Pin trust policies to exact identities and give non-production runs their own role."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The runtime rejects non-HTTPS URLs, custom ports, userinfo, and hosts outside the provider allowlist.",
+      "It sets redirect handling to manual, so a redirect cannot carry credentials elsewhere.",
+      "It removes caller Authorization headers and provider headers.",
+      "It also strips signatures and tokens from query strings."
+     ],
+     "name": "Destination checks"
+    },
+    {
+     "detail": [
+      "For AWS the runtime applies SigV4 with temporary STS credentials.",
+      "For Google, Anthropic and OpenAI it uses a bearer token.",
+      "For Cloud Run it sends an ID token in the X-Serverless-Authorization header."
+     ],
+     "name": "Provider auth"
+    },
+    {
+     "detail": [
+      "Each Worker gets a permanent WORKER_ID at first deploy.",
+      "The JWT subject is worker:ID, with a preview suffix for previews and a dev suffix for local runs.",
+      "Trust policies match the exact subject, so previews cannot use production roles.",
+      "A deleted and recreated Worker gets a new ID and breaks old policies."
+     ],
+     "name": "Worker identity"
+    },
+    {
+     "detail": [
+      "federated_credentials and oidc_tokens sign with separate issuer URLs, each with its own discovery document and JWKS.",
+      "A cloud trust policy can accept only the runtime-controlled issuer.",
+      "This stops a stolen deploy token from adding oidc_tokens and pulling raw STS credentials."
+     ],
+     "name": "Two issuers"
+    },
+    {
+     "detail": [
+      "The Azure example stores the access token with fetch time and refresh time.",
+      "Refresh happens at the smaller of five minutes or one third of the lifetime.",
+      "The cache clears on failure, and on a 401 when the token is at least 60 seconds old."
+     ],
+     "name": "Gateway token cache"
+    }
+   ],
+   "numbers": [
+    "JWT lifetime in the example is 300 seconds.",
+    "AWS session duration in the example is 900 seconds.",
+    "Default signing algorithm is ES256; RS256 is optional and needed for Entra.",
+    "Four built-in providers: AWS, Google Cloud, Anthropic, OpenAI."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 10,
+  "published": "2026-12-16",
+  "score": 5.4,
+  "scoredAt": "2026-12-18T01:06:55Z",
+  "summary": [
+   "Cloudflare launched two open beta Workers bindings that give a Worker an OIDC identity.",
+   "The first binding signs requests inside the runtime, so the Worker never sees provider credentials.",
+   "The second binding returns a raw signed JWT for custom providers.",
+   "Each binding uses its own issuer, so cloud trust policies can accept only the safe one.",
+   "Each Worker has a permanent ID, and preview and dev runs get distinct subject values.",
+   "Built-in providers are AWS, Google Cloud, Anthropic and OpenAI."
+  ],
+  "title": "You can't leak an OIDC token your Worker never sees: OIDC bindings for Workers",
+  "topics": [
+   "oidc",
+   "secrets",
+   "workload identity",
+   "security design"
+  ],
+  "url": "https://blog.cloudflare.com/oidc-workers-bindings/",
+  "verdict": "Skim",
+  "why": "This is mostly an open beta launch of two Workers bindings. A product engineer still gets a clear design lesson on keeping credentials out of app memory and splitting token issuers."
+ },
+ {
+  "id": "cloudflare-f8fa86859db5c7a1",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "A customer writes a C function named cf_ebpf_main that returns pass or drop for each inbound UDP packet.",
+    "Cloudflare compiles the upload in a sandbox with fixed clang flags, then verifies it.",
+    "The program runs in user space on the receiving edge server, after existing mitigations.",
+    "For each packet, allowlisted sources pass first.",
+    "Packets that do not match the rule expression for that data center also pass.",
+    "Blocklisted source IPs drop without running the program."
+   ],
+   "context": [
+    "Generic DDoS defense works well for HTTP but knows little about custom UDP protocols such as game or media traffic.",
+    "Random floods can look like real traffic, and a per-port rate limit also hurts real users."
+   ],
+   "decisions": [
+    {
+     "choice": "Fail open when a program cannot run",
+     "rejected": "",
+     "why": "A fault in customer code then does not cut off real users."
+    },
+    {
+     "choice": "Prove safety with static analysis",
+     "rejected": "Test with sample packets",
+     "why": "A proof covers every path, while tests cover only the inputs tried."
+    },
+    {
+     "choice": "Roll out changes one rule at a time using new program versions",
+     "rejected": "Update a shared program in place",
+     "why": "An in-place update changes all rules that use it at once, which has a large blast radius."
+    }
+   ],
+   "failures": [
+    "Verification proves safety, not correct logic, so a program can still block good traffic.",
+    "Per-IP limits are weak against spoofed sources and can hit users who share an address.",
+    "State lives on each server and resets on a program switch or restart.",
+    "Clients may then need to answer a challenge again."
+   ],
+   "glossary": [
+    {
+     "meaning": "A small, checked instruction set for running safe programs inside a host.",
+     "term": "eBPF"
+    },
+    {
+     "meaning": "An open-source eBPF verifier based on abstract interpretation.",
+     "term": "PREVAIL"
+    },
+    {
+     "meaning": "On error, the system lets traffic pass.",
+     "term": "Fail open"
+    }
+   ],
+   "lessons": [
+    "Run customer code only after a proof of safety, and give customers the same checker to run locally.",
+    "Add a monitoring mode so a new rule can show its effect before it acts.",
+    "Scope rollouts from one site outward, and keep rollback to one call."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The pfp-verifier tool builds on PREVAIL, an open-source eBPF verifier that uses abstract interpretation.",
+      "It does not test sample packets. It proves facts about every path.",
+      "It must prove that memory reads stay in bounds, loops end, and each path returns a verdict.",
+      "A missing bounds check against the packet end fails the upload.",
+      "Customers can run the same check locally. Programs may use up to 10,000 instructions."
+     ],
+     "name": "Static verification"
+    },
+    {
+     "detail": [
+      "A rule has a scope of global, region, or one data center, plus an IP and port expression.",
+      "Each data center runs only its most specific matching rule.",
+      "Monitoring mode logs verdicts to Network Analytics and drops nothing.",
+      "This allows a test in one data center before wider use."
+     ],
+     "name": "Rule scope and mode"
+    },
+    {
+     "detail": [
+      "A QUIC filter checks the fixed bit and requires Initial packets of at least 1,200 bytes.",
+      "It computes length from received bytes, since an attacker controls the UDP length field.",
+      "A WireGuard filter checks reserved bytes and fixed message sizes.",
+      "A challenge-response filter drops the first packet from an unknown source and sends a nonce.",
+      "Spoofed sources never see the nonce."
+     ],
+     "name": "Example filters"
+    }
+   ],
+   "numbers": [
+    "96% of runs finish under 32 microseconds and 99% under 64 microseconds.",
+    "The program limit is 10,000 instructions.",
+    "The examples use fewer than 200 instructions each, from 36 to 165.",
+    "The PCAP test limit is 5 MB.",
+    "QUIC Initial packets must be at least 1,200 bytes."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 10,
+  "published": "2026-12-14",
+  "score": 5.4,
+  "scoredAt": "2026-12-16T01:07:28Z",
+  "summary": [
+   "Cloudflare released Programmable Flow Protection, which lets customers write their own UDP packet filters in C.",
+   "The code compiles to eBPF and runs in user space on the edge server that receives the packet.",
+   "A verifier checks every code path for memory safety, loop end, and a verdict before upload.",
+   "Rules run in monitoring mode first, then roll out by data center, region, or globally.",
+   "In the week before December 1, 96% of runs took under 32 microseconds.",
+   "The system fails open, so a broken program lets traffic pass."
+  ],
+  "title": "Programmable Flow Protection is now generally available",
+  "topics": [
+   "ddos",
+   "ebpf",
+   "edge compute",
+   "rollout"
+  ],
+  "url": "https://blog.cloudflare.com/programmable-flow-protection-ga/",
+  "verdict": "Skim",
+  "why": "A launch post, but it shows how to run customer code safely at the network edge with static verification, fail-open rules, and staged rollout. Useful ideas, little depth on internals."
+ },
+ {
   "id": "github-3c0743dd9f0c16f2",
   "company": "GitHub",
   "deep": {
@@ -64973,6 +67445,150 @@
   "url": "https://github.blog/security/supply-chain-security/tame-dependabot-group-your-updates-slow-the-cadence-keep-security-fast/",
   "verdict": "Skim",
   "why": "Practical config advice for reducing dependency update noise. It is a product guide with evidence from one repository and no before-and-after numbers."
+ },
+ {
+  "id": "github-f3b87ec26e55ccb6",
+  "company": "GitHub",
+  "deep": {
+   "architecture": [
+    "Copilot Fusion chooses which model to call at each step instead of using one model for a session.",
+    "One pattern is a cascade.",
+    "A cheaper model writes a draft solution.",
+    "A second model reviews the draft and accepts it or sends it to a stronger model.",
+    "Users pick a Standard, High or Max effort level, and administrators control access and defaults.",
+    "The benchmark ran 66 Terminal-Bench 4.1 tasks five times each, which gives 330 attempts per agent.",
+    "Logs from each attempt gave token counts per model, and a model turned those counts into energy."
+   ],
+   "context": [
+    "Teams that run coding agents pay for tokens and also use energy, and both grow with each attempt.",
+    "GitHub wanted to compare agents on energy as well as success rate.",
+    "Most agents use one model for a whole session, so a hard step and an easy step cost the same.",
+    "Providers do not publish energy per request, so the team had to estimate it."
+   ],
+   "decisions": [
+    {
+     "choice": "Count failed attempts in cost and energy.",
+     "rejected": "",
+     "why": "A cheap agent that fails often needs retries, so success rate must affect the comparison."
+    },
+    {
+     "choice": "Estimate energy from token logs.",
+     "rejected": "Direct power measurement on provider hardware.",
+     "why": "Closed providers give no telemetry, so only a model with stated assumptions was possible."
+    },
+    {
+     "choice": "Use ranges and simulation, not one point value.",
+     "rejected": "",
+     "why": "Hardware, concurrency and cache hit rates change the result, so a single number would look too exact."
+    }
+   ],
+   "failures": [
+    "The energy figures are modeled, not measured, and the authors say so.",
+    "The result rests on one benchmark of 66 tasks.",
+    "Summary-call coverage differs between logs, and the cache ratio is an upper bound.",
+    "The open-weight entry uses less energy and costs less, so Fusion is not the cheapest option.",
+    "GitHub ran the study and sells the product, which adds bias risk."
+   ],
+   "glossary": [
+    {
+     "meaning": "A chain where a cheap model tries first and a stronger model runs only if a check fails.",
+     "term": "Cascade"
+    },
+    {
+     "meaning": "Power usage effectiveness, the ratio of total data center power to computing power.",
+     "term": "PUE"
+    },
+    {
+     "meaning": "A method that runs many trials with random inputs to show a range of results.",
+     "term": "Monte Carlo simulation"
+    },
+    {
+     "meaning": "A benchmark of command-line tasks used to test coding agents.",
+     "term": "Terminal-Bench"
+    },
+    {
+     "meaning": "A model whose trained weights anyone can download and run.",
+     "term": "Open-weight model"
+    }
+   ],
+   "lessons": [
+    "Compare agents on cost per attempt including failures, not cost per success on easy tasks.",
+    "Cached input tokens can dominate a token count, so separate them from output tokens.",
+    "Sending easy steps to cheaper models and hard steps to strong models can cut cost with no loss in success.",
+    "Report ranges when you build a model on assumptions."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Energy per attempt is a data center overhead factor times a sum over the models used.",
+      "Each model has a constant for watt-hours per output-equivalent token.",
+      "Output tokens have weight 1.",
+      "Fresh input tokens have a small weight, about 3.1%.",
+      "Cached input tokens have a smaller weight again, about 6.1% of the fresh input weight."
+     ],
+     "name": "Energy formula"
+    },
+    {
+     "detail": [
+      "The team has no energy data for closed models.",
+      "It mapped each closed model to an open-weight stand-in and used SemiAnalysis InferenceX traces on NVIDIA B300 GPUs.",
+      "The calibration assumed about 60 decode tokens per second per user at P90.",
+      "Some matches are assumptions, and one model's figure is extrapolated."
+     ],
+     "name": "Calibration against open models"
+    },
+    {
+     "detail": [
+      "The authors ran 10,000 Monte Carlo simulations.",
+      "The two token weights came from scaled beta distributions, and the overhead factor came from a lognormal distribution.",
+      "The overhead factor centered on 1.30, with a range of 1.05 to 1.60.",
+      "The middle half of results for Fusion Max fell between 428 and 516 Wh."
+     ],
+     "name": "Uncertainty ranges"
+    },
+    {
+     "detail": [
+      "The team split the saving into model mix and token volume.",
+      "About two-thirds came from using cheaper models for much of the output.",
+      "The rest came from lower token totals, mostly cached input.",
+      "Output tokens differed by only about 3%."
+     ],
+     "name": "Savings breakdown"
+    }
+   ],
+   "numbers": [
+    "Fusion Max: 235 of 330 attempts succeeded (71.2%), about 471 Wh and $6.02 per attempt.",
+    "Runner-up, Claude Code with Opus 5.5 Max: 217 successes (65.8%), about 800 Wh and $14.30.",
+    "Best open-weight entry, Kimi K3.1 Pro: 197 successes (59.7%), about 258 Wh and $3.29.",
+    "Fusion Max used 56% fewer total tokens than the runner-up: 10.67M against 24.35M.",
+    "Lower-cost models wrote nearly two-thirds of Fusion Max output over 37,447 requests.",
+    "Estimated saving ranged from 36% to 46% in simulation.",
+    "An outside index showed about half the tokens and 40% less time per task."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 11,
+  "published": "2026-12-15",
+  "score": 5.4,
+  "scoredAt": "2026-12-16T01:07:28Z",
+  "summary": [
+   "GitHub and Microsoft's AI for Good Lab estimated the energy use of coding agents on Terminal-Bench 4.1.",
+   "Copilot Fusion Max routes work across models and solved 71.2% of 330 attempts.",
+   "The runner-up solved 65.8%, and Fusion Max used about 41% less energy per attempt.",
+   "Fusion Max also cost $6.02 per attempt, against $14.30 for the runner-up.",
+   "Most savings came from fewer cached input tokens and from cheaper models writing much of the output.",
+   "The team modeled energy from token counts and did not measure it."
+  ],
+  "title": "How GitHub Copilot Fusion can save energy on coding agent tasks",
+  "topics": [
+   "llm routing",
+   "energy estimation",
+   "benchmarking",
+   "coding agents"
+  ],
+  "url": "https://github.blog/ai-and-ml/github-copilot/how-github-copilot-fusion-can-save-energy-on-coding-agent-tasks/",
+  "verdict": "Skim",
+  "why": "A product engineer sees how routing work across cheap and strong models cuts tokens and cost, and how to model energy from token logs. The post also promotes its own product, rests on one benchmark and uses modeled, not measured, energy."
  },
  {
   "id": "linear-1bceded35d00fcc9",
@@ -66060,6 +68676,96 @@
   "url": "https://aws.amazon.com/blogs/architecture/dual-token-authentication-for-nakama-game-servers-with-amazon-cognito-on-aws/",
   "verdict": "Skim",
   "why": "Gives a checklist for validating a JWT and swapping it for a session token, plus WebSocket keepalive values. Most of it is a product-specific build."
+ },
+ {
+  "id": "aws-bf80325978a92db5",
+  "company": "AWS",
+  "deep": {
+   "architecture": [
+    "The essay has little architecture. The B-tree example is a prototype of a new namespace for a storage system.",
+    "The team implemented several multi-versioned and distributed B-tree designs taken from research papers."
+   ],
+   "context": [
+    "The author restored old cars as a young person and learned discipline and intuition from it.",
+    "He sees the same path in programming, from low-level work toward higher-level tools.",
+    "He worried that new tools would reduce contact with systems, but he now thinks they can increase it."
+   ],
+   "decisions": [
+    {
+     "choice": "Build the same system three times and keep one",
+     "rejected": "",
+     "why": "Two throwaway builds teach lessons that the final build uses."
+    },
+    {
+     "choice": "Work together in one room and refine design and code at the same time",
+     "rejected": "",
+     "why": "Fast feedback helped them handle subtle designs."
+    }
+   ],
+   "failures": [
+    "Bugs were easy to add in the concurrent tree designs.",
+    "The post gives no performance or scale data for the prototype."
+   ],
+   "glossary": [
+    {
+     "meaning": "A rule that must stay true after every operation.",
+     "term": "Invariant"
+    },
+    {
+     "meaning": "An interactive prompt that runs commands and shows results.",
+     "term": "REPL"
+    }
+   ],
+   "lessons": [
+    "Write invariants before trusting a tricky data structure.",
+    "A visual debugger can help a team understand code and also persuade others.",
+    "Cheap throwaway prototypes help you pick the right design."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The pair wrote a list of invariants the tree must keep.",
+      "They added lightweight verification tests for those invariants.",
+      "Concurrency made correctness bugs easy to add, so the tests gave them confidence."
+     ],
+     "name": "Invariants and light tests"
+    },
+    {
+     "detail": [
+      "The REPL showed the tree as a picture.",
+      "The user could step back and forward through inserts and deletes.",
+      "This helped them see why an implementation behaved as it did."
+     ],
+     "name": "Visual REPL"
+    }
+   ],
+   "numbers": [
+    "Three builds, with two discarded.",
+    "Cross-country drive took about 5 days."
+   ]
+  },
+  "level": "Intro",
+  "minutes": 8,
+  "published": "2026-12-17",
+  "score": 5.3,
+  "scoredAt": "2026-12-19T01:06:49Z",
+  "summary": [
+   "Andy Warfield compares fixing old cars with his changing work as a developer.",
+   "He worried that modern tools distance developers from their systems, but he now sees a better outcome.",
+   "He now builds a system three times, keeps one version, and discards two as experiments.",
+   "He and a colleague prototyped a multi-versioned B-tree namespace for a storage system.",
+   "They wrote down invariants, added light verification tests, and built a REPL with a visual time-travel view.",
+   "The tool grew into a simulation that helped the team understand and discuss the feature."
+  ],
+  "title": "The jalopy developer",
+  "topics": [
+   "prototyping",
+   "developer craft",
+   "verification"
+  ],
+  "url": "https://www.allthingsdistributed.com/2026/12/the-jalopy-developer.html",
+  "verdict": "Skim",
+  "why": "A reflective essay with one small, useful example of prototyping a storage index with invariants and a visual debugger. Read it for the working habits, not for technical depth."
  },
  {
   "id": "cloudflare-bd9b3f35c98c2300",
@@ -70695,6 +73401,140 @@
   "url": "https://planetscale.com/blog/upgrading-query-insights-to-metal",
   "verdict": "Skip",
   "why": "A short migration note with graphs but no latency or cost numbers. Skip unless you want a look at the Insights pipeline."
+ },
+ {
+  "id": "cloudflare-0ac61fc5b77c406c",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "Cloudflare handles the visitor side first.",
+    "It offers X25519MLKEM768 key exchange to TLS 1.3 clients by default.",
+    "It reissues managed certificates with P-384 CA chains until post-quantum roots exist.",
+    "On the origin side, a scanner checks each origin about monthly.",
+    "If the origin supports X25519MLKEM768, Cloudflare offers it in later handshakes.",
+    "Origins that cannot upgrade connect through Cloudflare Tunnel, where cloudflared dials out with post-quantum key exchange.",
+    "Customers can add a private ML-DSA CA for authentication to origins."
+   ],
+   "context": [
+    "A US government notice on December 2, 2026 asked organizations to adopt post-quantum cryptography.",
+    "Browsers and Windows also set dates to stop trusting P-256 CA keys.",
+    "Each proxied request uses two TLS connections, one from the visitor and one to the origin.",
+    "Both connections need protection for key exchange and for authentication."
+   ],
+   "decisions": [
+    {
+     "choice": "Use P-384 chains as an interim step",
+     "rejected": "Wait for post-quantum certificates",
+     "why": "No browser trusts post-quantum certificates yet. P-384 meets the new deadlines and adds some margin, but it is not post-quantum."
+    },
+    {
+     "choice": "Reissue certificates early",
+     "rejected": "Wait for normal renewal",
+     "why": "Early work avoids a browser-side outage near the deadline, at the cost of a large operational load."
+    },
+    {
+     "choice": "Offer both minimum TLS and post-quantum-only modes",
+     "rejected": "",
+     "why": "Banks may want to exclude old clients. Retailers may lose traffic if they do."
+    }
+   ],
+   "failures": [
+    "P-384 costs more CPU per signature, so Cloudflare optimized BoringSSL.",
+    "The Tunnel hop from cloudflared to the origin stays classical unless both run together.",
+    "Strict mode can cause 525 outages for origins that lack support.",
+    "Private ML-DSA CAs add work and only fit cases where the customer controls both ends."
+   ],
+   "glossary": [
+    {
+     "meaning": "A hybrid key exchange that combines a classical curve with a post-quantum algorithm.",
+     "term": "X25519MLKEM768"
+    },
+    {
+     "meaning": "A post-quantum digital signature algorithm.",
+     "term": "ML-DSA"
+    },
+    {
+     "meaning": "The customer server that sits behind Cloudflare.",
+     "term": "Origin"
+    },
+    {
+     "meaning": "A connector that dials out from the origin network to Cloudflare.",
+     "term": "Cloudflare Tunnel"
+    }
+   ],
+   "lessons": [
+    "Separate key exchange from authentication, because they have different deadlines and tools.",
+    "Give operators a test command and a strict mode, and warn them about outage risk.",
+    "Finish certificate migrations well before external trust deadlines.",
+    "Offer controls at more than one level, such as hostname and path."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "TLS 1.3 signs the whole handshake transcript.",
+      "An attacker cannot remove the post-quantum group without breaking the signature.",
+      "Old clients can still connect, so policy controls decide whether to allow them."
+     ],
+     "name": "Downgrade protection"
+    },
+    {
+     "detail": [
+      "Minimum TLS 1.3 works for a whole hostname and blocks TLS 1.2 and older.",
+      "It still allows TLS 1.3 clients without post-quantum support.",
+      "A require-post-quantum option is planned.",
+      "Path rules run after the handshake, so they can see the URL path and the negotiated group."
+     ],
+     "name": "Policy controls"
+    },
+    {
+     "detail": [
+      "This mode forces post-quantum key exchange to TLS 1.3 origins.",
+      "If the origin lacks support, Cloudflare returns a 525 error instead of falling back.",
+      "Operators should test the origin with openssl s_client first."
+     ],
+     "name": "Origin compliance mode"
+    },
+    {
+     "detail": [
+      "The customer runs a private CA that issues ML-DSA certificates.",
+      "A custom origin trust store makes Cloudflare accept only origin certificates from that CA.",
+      "Authenticated Origin Pulls lets the origin verify Cloudflare with an ML-DSA client certificate."
+     ],
+     "name": "Private ML-DSA authentication"
+    }
+   ],
+   "numbers": [
+    "Over 100 million certificates are reissued.",
+    "Reissue finishes January 15, 2027.",
+    "Windows stops trusting P-256 roots on February 23, 2027.",
+    "Chrome, Apple and Edge reject P-256 CA chains on March 15, 2027.",
+    "Over 70% of browser traffic uses post-quantum key exchange.",
+    "Over 30% of origin traffic is post-quantum encrypted.",
+    "P-384 signing became about 14x faster after BoringSSL assembly work."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 10,
+  "published": "2026-12-11",
+  "score": 3.8,
+  "scoredAt": "2026-12-15T01:05:58Z",
+  "summary": [
+   "Cloudflare plans to move customer domains to stronger cryptography before browser deadlines in early 2027.",
+   "Browsers will reject chains with P-256 CA keys from March 15, 2027.",
+   "Cloudflare reissues over 100 million certificates with P-384 chains, because no browser trusts post-quantum certificates yet.",
+   "More than 70% of browser traffic and more than 30% of origin traffic already use X25519MLKEM768 key exchange.",
+   "Customers get new controls for minimum TLS version, post-quantum-only mode, per-path rules and origin checks."
+  ],
+  "title": "Ahead of the deadline: How Cloudflare is upgrading your domain's cryptography",
+  "topics": [
+   "post-quantum",
+   "tls",
+   "certificates",
+   "migrations"
+  ],
+  "url": "https://blog.cloudflare.com/pq-your-domain/",
+  "verdict": "Skip",
+  "why": "Mostly a rollout plan with product settings and deadlines for Cloudflare customers. A few ideas transfer, such as why signing the handshake blocks downgrades and why P-384 is only an interim step."
  },
  {
   "id": "cloudflare-af17318c693b84ad",
