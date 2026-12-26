@@ -4367,6 +4367,151 @@
   "why": "Shows how a feedback loop in a shared queue library kept two incidents from flooding the dead letter queue. It has failure counts and honest limits."
  },
  {
+  "id": "cloudflare-004b0485ead9bebe",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "A Rust load balancer coordinates the four stages.",
+    "CPU replicas first turn the request into token IDs and image positions.",
+    "The load balancer then asks a cache index how much of the prompt each GPU can reuse.",
+    "It picks a prefill pod and sends only uncovered images to encoders.",
+    "Encoders write embeddings directly into that pod's GPU memory.",
+    "Prefill and decode receive token IDs and metadata, so they do not tokenize again."
+   ],
+   "context": [
+    "Cloudflare serves language models, including multimodal ones, on Workers AI.",
+    "The older design split only prefill from decode.",
+    "One tokenizer worker could delay all requests behind a large prompt.",
+    "The vision encoder held GPU memory that the KV cache (saved attention state) could use.",
+    "An encoder crash could also stop a prefill pod."
+   ],
+   "decisions": [
+    {
+     "choice": "Separate tokenizer and encoder pools",
+     "rejected": "One combined prefill pod",
+     "why": "Each stage scales and fails on its own."
+    },
+    {
+     "choice": "Compute exact tokens before routing",
+     "rejected": "Token estimates plus past account hit rates",
+     "why": "Estimates were poor for long conversations that moved from other providers."
+    },
+    {
+     "choice": "Route by predicted cache reuse",
+     "rejected": "Session affinity headers",
+     "why": "Clients no longer need to send routing hints."
+    },
+    {
+     "choice": "Compute image grids in the load balancer",
+     "rejected": "Ask the encoder for the grid",
+     "why": "Encoding can be unnecessary when the cache already covers the image."
+    }
+   ],
+   "failures": [
+    "The index can be stale, so a predicted hit can be missing.",
+    "The prefill pod then fails fast, and the load balancer retries with newer data.",
+    "With million-token prompts, p50 first-token time rose from 1.01 s to 1.43 s with remote tokenizers.",
+    "Detailed results cover DeepSeek-V4.1-Flash-1214, and other models were still in progress."
+   ],
+   "glossary": [
+    {
+     "meaning": "The time until the first output token arrives.",
+     "term": "TTFT"
+    },
+    {
+     "meaning": "The stage that processes the input prompt.",
+     "term": "Prefill"
+    },
+    {
+     "meaning": "The stage that generates output tokens.",
+     "term": "Decode"
+    }
+   ],
+   "lessons": [
+    "Separate stages that need different hardware or fail differently.",
+    "Allow a stale routing index if you can detect errors and retry cheaply.",
+    "Measure waiting time between scheduler steps, because a fast read can still cause a slow request.",
+    "Count the serialization cost when you move work to another service."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The grid size of an image depends only on its dimensions.",
+      "The load balancer reads them from the image header and repeats the model's sizing rules.",
+      "A 1024 by 768 image takes 496 token positions.",
+      "This lets the system check the cache before any encoding work."
+     ],
+     "name": "Size images without pixels"
+    },
+    {
+     "detail": [
+      "The load balancer repeats the page hashing that vLLM, the inference engine, uses.",
+      "Each hash covers the page tokens, image IDs and the previous hash.",
+      "A Rust service builds an index from ZeroMQ add and remove events.",
+      "It covers GPU memory, host memory and Mooncake, a shared remote cache."
+     ],
+     "name": "Cache index"
+    },
+    {
+     "detail": [
+      "The router estimates prefill time for each pod.",
+      "It counts cached tokens to load, uncached tokens and queued requests.",
+      "It also includes attention cost and scheduler overhead."
+     ],
+     "name": "Routing estimate"
+    },
+    {
+     "detail": [
+      "Each image gets a transfer ID.",
+      "Embeddings move over RDMA, a direct memory network, into a 4 GiB buffer.",
+      "Timed-out requests could leave embeddings there and block later images.",
+      "Cloudflare sent vLLM a fix that frees them when a request ends."
+     ],
+     "name": "Embedding transfer"
+    },
+    {
+     "detail": [
+      "Remote cache reads took a median of 8 ms.",
+      "Requests still waited 486 ms because the scheduler learned of completion several steps later.",
+      "The patch starts each read when vLLM allocates the destination pages.",
+      "The worker then reports completion directly to the scheduler."
+     ],
+     "name": "Faster remote reads"
+    }
+   ],
+   "numbers": [
+    "Tokenizer throughput rose from 5.25M to 29.13M tokens per second with one to six replicas.",
+    "At concurrency 32, encoder separation gave 4.2 times the request throughput.",
+    "Routing raised the GPU cache hit rate from 58.2% to 87.3% in a benchmark.",
+    "Production prompt throughput rose 24.2%.",
+    "The index held about 745 million keys in about 10 GiB, with 5 ms p95 lookups."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 14,
+  "published": "2026-12-23",
+  "score": 8.7,
+  "scoredAt": "2026-12-24T01:07:03Z",
+  "summary": [
+   "Cloudflare split model serving into four stages: tokenize, encode, prefill and decode.",
+   "Prefill reads the input and decode writes the output.",
+   "Tokenizers run on CPUs, and vision encoders run on their own GPUs.",
+   "A Rust load balancer predicts cache reuse before it picks a prefill GPU.",
+   "In production, p95 time to first token fell from 10.31 s to 4.96 s.",
+   "The two measurement windows had different traffic and fleet sizes."
+  ],
+  "title": "Beyond prefill-decode: scaling open-weight multimodal LLMs with TEPD disaggregation",
+  "topics": [
+   "llm inference",
+   "system design",
+   "caching",
+   "performance"
+  ],
+  "url": "https://blog.cloudflare.com/tepd-disaggregation/",
+  "verdict": "Must read",
+  "why": "A strong account of splitting an LLM serving path into separately scaled stages, with cache-aware routing and clear production numbers. The lessons on queueing, failure isolation and stale indexes apply far beyond AI."
+ },
+ {
   "id": "cloudflare-a53024579b6bbb50",
   "company": "Cloudflare",
   "deep": {
@@ -28471,6 +28616,139 @@
   "why": "A practical cost model for AI coding tools, with concrete settings for cache time, compaction, and model choice. Engineers who run agents at scale can copy the approach, though results depend on the workload."
  },
  {
+  "id": "uber-95d7f15d63db3017",
+  "company": "Uber",
+  "deep": {
+   "architecture": [
+    "Service owners state allowed callers in Charter, Uber's policy system.",
+    "A config distribution system sends each policy to the Envoy Manager on every host.",
+    "The manager joins the policy with the local workloads and their ports.",
+    "It then writes Envoy RBAC configuration for that host.",
+    "On each inbound connection, Envoy finds the destination workload and checks the caller identity against its policy.",
+    "Envoy forwards the connection only if the policy allows it."
+   ],
+   "context": [
+    "Uber workloads already had verified identities from a service mesh using mTLS.",
+    "The next problem was to decide which callers may reach which destinations.",
+    "Owners could not write every rule by hand, and one missed caller could cause an outage.",
+    "The target was more than 3 million decisions per second."
+   ],
+   "decisions": [
+    {
+     "choice": "Scope policies by service and environment",
+     "rejected": "Per-API policies everywhere",
+     "why": "There are more than 100,000 APIs, so management cost was too high. Finer rules apply only where the risk justifies them."
+    },
+    {
+     "choice": "Aggregated M3 metrics for traffic analysis",
+     "rejected": "Per-connection logs",
+     "why": "The logging system could not take that volume fleet-wide."
+    },
+    {
+     "choice": "Observation windows matched to business cycles",
+     "rejected": "A short arbitrary lookback",
+     "why": "Rare jobs would be missed and break after enforcement."
+    }
+   ],
+   "failures": [
+    "A service with over three months of clean data still broke.",
+    "A manual ad campaign used a call path that never appeared in the window.",
+    "A broad policy change could churn connections on thousands of hosts within seconds and spike latency."
+   ],
+   "glossary": [
+    {
+     "meaning": "An Envoy filter that allows or denies connections by caller identity.",
+     "term": "Envoy RBAC"
+    },
+    {
+     "meaning": "A mode that logs would-be denials without blocking traffic.",
+     "term": "Shadow mode"
+    },
+    {
+     "meaning": "A standard string that names a workload identity.",
+     "term": "SPIFFE ID"
+    }
+   ],
+   "lessons": [
+    "Run a new access check in report-only mode before you enforce it.",
+    "Treat policy changes as risky deploys with canaries, bake times and rollback.",
+    "Replay proposed changes on past traffic before you remove access.",
+    "Past traffic is not proof, so keep an emergency switch."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Envoy RBAC first ran in shadow mode on all workloads.",
+      "It recorded what it would deny, but blocked nothing.",
+      "Uber stored these records as aggregated M3 metrics because per-connection logs exceeded ingestion capacity.",
+      "Tools then built candidate policies from the observed caller relationships.",
+      "The goal was shadow denials that fall to zero as policy coverage grows."
+     ],
+     "name": "Shadow mode baseline"
+    },
+    {
+     "detail": [
+      "Uber watched traffic for several months.",
+      "This length catches rare jobs such as monthly payments and quarterly reports.",
+      "Platform teams modeled fan-in cases, such as MySQL replication and health checks, in shared policy."
+     ],
+     "name": "Observation window"
+    },
+    {
+     "detail": [
+      "Policy generation paused before a workload moved to enforcement.",
+      "Shadow denials had to stay at zero for a set period.",
+      "Adoption went by criticality tier and organization, with low-risk systems first.",
+      "Changes moved from a canary zone through one zone at a time, with longer bake times for critical systems.",
+      "New denials stopped the rollout, rolled it back, and told the owner.",
+      "A replay of past traffic checked caller removals before they shipped."
+     ],
+     "name": "Staged rollout"
+    },
+    {
+     "detail": [
+      "Changing Envoy RBAC config could drain long-lived connections on that filter chain.",
+      "Uber keeps several policy versions so existing connections keep their old config.",
+      "Translation is deterministic with stable caller order, so equal policies do not look like new versions.",
+      "Additions wait for normal propagation, but removals skip batching."
+     ],
+     "name": "Stable config versions"
+    }
+   ],
+   "numbers": [
+    "Target: more than 3 million decisions per second.",
+    "Now: over 3.5 million decisions per second.",
+    "More than 255,000 callers have enforced policies.",
+    "A MySQL health check involves 2,000+ instances.",
+    "More than 15 platform teams helped model patterns.",
+    "Shadow observation ran for several months."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 11,
+  "published": "2026-12-18",
+  "score": 7.8,
+  "scoredAt": "2026-12-20T01:08:36Z",
+  "summary": [
+   "Uber needed to control which services may call which other services across its whole fleet.",
+   "Envoy RBAC filters on each destination host check the caller identity against a policy.",
+   "Writing policies by hand was risky, so Uber ran Envoy in shadow mode and logged would-be denials.",
+   "Raw logs were too large, so Uber used aggregated M3 metrics and watched traffic for several months.",
+   "Rollouts went through canary zones, with automatic rollback when new denials appeared.",
+   "The system now makes over 3.5 million decisions per second for more than 255,000 callers."
+  ],
+  "title": "Scaling Service-to-Service Authorization at Uber",
+  "topics": [
+   "authorization",
+   "service mesh",
+   "safe rollout",
+   "security"
+  ],
+  "url": "https://www.uber.com/us/en/blog/service-to-service-authorization/",
+  "verdict": "Worth reading",
+  "why": "It shows how to roll out access control on a huge fleet without causing outages. The shadow mode, staged rollout and replay checks apply to any risky config change."
+ },
+ {
   "id": "uber-d2fc2060c46b1ad5",
   "company": "Uber",
   "deep": {
@@ -33231,6 +33509,167 @@
   "why": "Explains why a wrong or forged clock breaks certificates, tokens and logs, and how a stateless key design makes secure time cheap to run. Good for engineers who want to understand the failure modes behind time-dependent security."
  },
  {
+  "id": "netflix-27987d8078b7832f",
+  "company": "Netflix",
+  "deep": {
+   "architecture": [
+    "A change data capture (CDC) source sends the key of each changed entity.",
+    "A Flink processor uses that key to fetch the current entity from the federated API.",
+    "The processor produces an Avro record, a structured data message, inside the Data Mesh pipeline platform.",
+    "Two sinks receive the same record.",
+    "The Iceberg sink keeps history for audits, and the Neptune sink updates the graph.",
+    "Readers query Neptune with Gremlin, a graph query language.",
+    "A shared model generates the fetch queries, table schemas, graph labels and IDs."
+   ],
+   "context": [
+    "Netflix ads data has about 245 entity types and 65 million instances.",
+    "Different teams own this data and expose it through a federated GraphQL gateway, a single API over many services.",
+    "Links in that API point only downward, so reverse questions are hard.",
+    "Ads decisions also need current data, so the team rejected slow batch loads."
+   ],
+   "decisions": [
+    {
+     "choice": "Build a separate read graph in Neptune.",
+     "rejected": "Add reverse links to the federated GraphQL schema.",
+     "why": [
+      "Those links add coordination and hidden contracts between services.",
+      "They also couple service storage."
+     ]
+    },
+    {
+     "choice": "Update the graph from change events.",
+     "rejected": "Batch ingestion on a schedule.",
+     "why": [
+      "Ads decisions need current data."
+     ]
+    },
+    {
+     "choice": "Run one pipeline for each entity type.",
+     "rejected": "One large ingestion job.",
+     "why": [
+      "A bad entity mapping cannot corrupt the other entities."
+     ]
+    },
+    {
+     "choice": "Generate pipeline artifacts from one shared model.",
+     "rejected": "",
+     "why": [
+      "Queries, schemas and IDs stay consistent when teams add entity types."
+     ]
+    }
+   ],
+   "failures": [
+    "The graph is eventually consistent, and backlogs grow when load exceeds capacity.",
+    "Neptune has one writer, so write capacity grows only with a larger machine.",
+    "The rebuild estimate ignores write conflicts and sink overhead.",
+    "The team compares Iceberg with Neptune every 30 minutes to find gaps.",
+    "The post does not explain retries or the removal of old edges after a reference changes."
+   ],
+   "glossary": [
+    {
+     "meaning": "Change data capture is a stream that reports changes in a data source.",
+     "term": "CDC"
+    },
+    {
+     "meaning": "An upsert creates a record or updates the existing one.",
+     "term": "Upsert"
+    },
+    {
+     "meaning": "A property graph stores vertices and edges with labels and named values.",
+     "term": "Property graph"
+    },
+    {
+     "meaning": "A backfill loads older or missing data into a system.",
+     "term": "Backfill"
+    }
+   ],
+   "lessons": [
+    "Use fixed IDs and merge writes when you must replay events.",
+    "Create key-only placeholders when related records can arrive in any order.",
+    "Give each writer a clear set of fields that it can change.",
+    "Include database write wait time when you estimate stream capacity.",
+    "Send the same records to a second store to check for missing data."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Each source must emit the key of every entity when replayed from the start.",
+      "This property lets the team backfill the graph through the normal pipeline.",
+      "Events carry keys, and the processor reads the current values later."
+     ],
+     "name": "Replayable change source"
+    },
+    {
+     "detail": [
+      "Each fetch stops at referenced entities and reads only their keys.",
+      "The sink writes an edge to a stub, a placeholder vertex with only that key.",
+      "A stub write never replaces an existing vertex.",
+      "The owner pipeline later fills the stub, so pipelines need no coordination."
+     ],
+     "name": "Reference stubs"
+    },
+    {
+     "detail": [
+      "Each record becomes one Gremlin request that uses merge operations for vertices and edges.",
+      "Entity IDs come from the model type and the entity key.",
+      "Nested values without keys get IDs from their parent and position.",
+      "Values in lists use a hash of their content.",
+      "A replay therefore finds the same elements and creates no duplicates."
+     ],
+     "name": "Deterministic writes"
+    },
+    {
+     "detail": [
+      "The model states which fields and relationships each pipeline owns.",
+      "A sink rewrites only that part of the graph.",
+      "A delete also removes only data that the same pipeline wrote."
+     ],
+     "name": "Scoped ownership"
+    },
+    {
+     "detail": [
+      "The team divides processor concurrency by the time that one event holds a slot.",
+      "That time includes the API call and the wait for the batched write.",
+      "A slow sink can therefore limit throughput as much as a slow API.",
+      "The safe load level is 80% of estimated capacity."
+     ],
+     "name": "Capacity estimate"
+    }
+   ],
+   "numbers": [
+    "The graph has about 65 million vertices and 100 million edges.",
+    "Peak write load is about 8,000 upserts per second.",
+    "One measured entity had 3 s p50 and 10 s p99 change latency.",
+    "That entity peaked at 22.8 events per second, with an estimated capacity of 24.5.",
+    "The Neptune sink reached about 130,000 elements per second on r8g.24xlarge with batch size 50.",
+    "A full rebuild takes about 21 minutes in the ideal estimate.",
+    "Netflix expects the graph to grow 10 times."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 13,
+  "published": "2026-12-21",
+  "score": 7.6,
+  "scoredAt": "2026-12-22T01:07:18Z",
+  "summary": [
+   "Netflix built a graph copy of its ads data to answer questions that cross many services.",
+   "The graph in Amazon Neptune holds about 65 million vertices and 100 million edges.",
+   "One pipeline per entity type reads change events, fetches fresh data through GraphQL, and writes it to Neptune.",
+   "Fixed IDs and placeholder vertices make replays safe and remove any required write order.",
+   "Changes usually appear in about 3 seconds, but large backfills can cause delays."
+  ],
+  "title": "Building a Real-Time Ads Entity Graph",
+  "topics": [
+   "graph-database",
+   "cdc",
+   "data-modeling",
+   "streaming"
+  ],
+  "url": "https://netflixtechblog.com/building-a-real-time-ads-entity-graph-68e747e53371",
+  "verdict": "Worth reading",
+  "why": "It shows how to build a fresh graph copy of data that many services own, using replay-safe writes and independent pipelines. Delete handling, retries and database alternatives get little or no detail."
+ },
+ {
   "id": "netflix-39fc3b3a16244915",
   "company": "Netflix",
   "deep": {
@@ -37473,6 +37912,129 @@
   "why": "Shows how a team tunes a React Native app for $50 Android phones, with measured gains and honest native-rewrite trade-offs. Good transferable habits: profile on low-end hardware and accept small quality losses for speed."
  },
  {
+  "id": "github-f193be62b8e4d631",
+  "company": "GitHub",
+  "deep": {
+   "architecture": [
+    "Most traffic runs in Azure Central US, with MySQL primaries, Kubernetes clusters and load balancers.",
+    "East US 3 began serving about 1% of production reads on December 1.",
+    "Actions keeps run state in databases, including Cosmos DB.",
+    "Copilot completion runs on custom models hosted by an outside provider.",
+    "Priority-based load shedding runs at every compute site and rejects low-priority requests first."
+   ],
+   "context": [
+    "GitHub is moving github.com to independently scalable Azure capacity.",
+    "On December 5, six core databases moved to Azure Central US.",
+    "Central US served 78.6% of peak core requests before the move.",
+    "The November incidents came from this growth and from outside dependencies."
+   ],
+   "decisions": [
+    {
+     "choice": "Check capacity and rate limits before each migration step",
+     "rejected": "",
+     "why": "Later migrations now have pre-checks because the new region limits were wrong."
+    },
+    {
+     "choice": "Mark Actions runs that fail to start as failed",
+     "rejected": "Leaving them pending",
+     "why": "Pending runs could not be canceled and blocked some PR merges."
+    },
+    {
+     "choice": "Make proxies fail fast when no connection is free",
+     "rejected": "Holding requests in a queue",
+     "why": "Failing fast lets the proxy recover alone."
+    }
+   ],
+   "failures": [
+    "Retries without backoff turned a rate limit into a larger outage.",
+    "Stuck runs kept their concurrency groups and blocked new runs after recovery.",
+    "A rollback of a GitHub update did not help, because the cause was at the provider."
+   ],
+   "glossary": [
+    {
+     "meaning": "Rejecting low-priority requests so important requests keep working during overload.",
+     "term": "Load shedding"
+    },
+    {
+     "meaning": "An Actions setting that lets only one run in the group go at a time.",
+     "term": "Concurrency group"
+    }
+   ],
+   "lessons": [
+    "Add backoff to every client that retries against a rate limit.",
+    "Test limits and capacity in a new region before you move traffic.",
+    "Cap how often one background job can run.",
+    "Let overloaded proxies reject requests quickly, and roll out vendor settings in stages."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "A staged Actions database migration sent traffic to a new region on November 9.",
+      "Limits there were too low because the counters had a different scope.",
+      "Services retried rejected calls without backoff, so load and rejections grew together.",
+      "Engineers moved some traffic back, then raised the limits and moved traffic again in steps."
+     ],
+     "name": "Rate limit and retry loop"
+    },
+    {
+     "detail": [
+      "A change made one job run far more often than needed on November 10.",
+      "It repeated finished work and overloaded the repository data servers.",
+      "The team fixed the job and paused other non-urgent jobs."
+     ],
+     "name": "Over-frequent background job"
+    },
+    {
+     "detail": [
+      "An account-wide change at the model provider enabled an unready feature on November 25.",
+      "Completion servers crashed on startup in all regions and looped.",
+      "A GitHub rollback did not help, and direct model tests failed, which pointed to the provider.",
+      "The provider disabled the setting and failures fell within about 10 minutes."
+     ],
+     "name": "Provider setting change"
+    },
+    {
+     "detail": [
+      "A database started a new change log file, and writes paused longer than normal.",
+      "In-flight writes held their connections, so the proxy pool ran out.",
+      "The proxy queued new requests instead of failing them fast, which used its CPU.",
+      "The proxy stayed overloaded after writes resumed, so the team failed over the database."
+     ],
+     "name": "Proxy connection exhaustion"
+    }
+   ],
+   "numbers": [
+    "November 9: up to 65% of Actions runs were affected.",
+    "November 11: about 3.4 million runs stayed pending after a Cosmos DB gateway crash.",
+    "Copilot completions: 34.2% of requests failed on average, 51.6% at peak.",
+    "Proxy incident: 3.92% of GitHub.com requests failed on average, 17.3% at peak."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 12,
+  "published": "2026-12-09",
+  "score": 7.4,
+  "scoredAt": "2026-12-20T01:08:36Z",
+  "summary": [
+   "GitHub reports five incidents in November 2026 while it moves github.com to Azure capacity.",
+   "An Actions database migration hit new rate limits, and retries made it worse for up to 65% of runs.",
+   "A Cosmos DB gateway crash left about 3.4 million Actions runs pending.",
+   "A model provider setting change crashed Copilot completion servers in every region, and up to 51.6% of requests failed.",
+   "A database proxy ran out of connections after a short write pause and needed a database failover.",
+   "Fixes include backoff on rate limit errors, staged provider changes and load shedding by priority."
+  ],
+  "title": "GitHub availability report: November 2026",
+  "topics": [
+   "incidents",
+   "reliability",
+   "migrations",
+   "rate limiting"
+  ],
+  "url": "https://github.blog/news-insights/company-news/github-availability-report-november-2026/",
+  "verdict": "Worth reading",
+  "why": "Five short postmortems show how rate limits, retries, background jobs and a database proxy cause outages at scale. The causes and fixes transfer well to any product team."
+ },
+ {
   "id": "meta-06d335df8db522f0",
   "brief": {
    "approach": [
@@ -40532,6 +41094,112 @@
   "url": "https://engineering.fb.com/2025/09/30/security/llms-are-the-key-to-mutation-testing-and-better-compliance/",
   "verdict": "Worth reading",
   "why": "An LLM can replace rule-based mutation operators. You also learn to measure a noisy LLM step with precision and recall."
+ },
+ {
+  "id": "netflix-553b4a6b40319dac",
+  "company": "Netflix",
+  "deep": {
+   "architecture": [
+    "Each title has a Semantic ID of four tokens made from content embeddings.",
+    "The team adds these tokens to the LLM vocabulary.",
+    "Training data mixes recommendation, content questions and general instructions.",
+    "For recommendation, the model reads member history and writes the SID of a title.",
+    "The normal text output layer replaces the old ranking layer."
+   ],
+   "context": [
+    "New shows have little viewing history, so finding their audience is hard.",
+    "The old model used a separate catalog-sized ranking layer.",
+    "Netflix also wanted one model that answers title questions."
+   ],
+   "decisions": [
+    {
+     "choice": "Autoregressive decoding as the default",
+     "rejected": "Multi-token prediction",
+     "why": "It gave better quality and cheaper training. Multi-token prediction stays useful when throughput matters or when scores for every title are needed."
+    },
+    {
+     "choice": "Add a reinforcement learning stage",
+     "rejected": "",
+     "why": "Fine-tuning with the larger vocabulary lowered general language scores. The extra stage raised IFEval by 12.8%."
+    }
+   ],
+   "failures": [
+    "After fine-tuning, the model scored below the baseline on IFEval and MMLU.",
+    "Content question training barely changed overall ranking.",
+    "All results are offline."
+   ],
+   "glossary": [
+    {
+     "meaning": "A short code sequence that describes a title by its content.",
+     "term": "Semantic ID"
+    },
+    {
+     "meaning": "The case where an item has little or no usage data.",
+     "term": "Cold start"
+    }
+   ],
+   "lessons": [
+    "Content-based IDs let a model place new items without history.",
+    "Compare decoding designs on quality, cost and speed together.",
+    "Check general abilities after you extend a vocabulary."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The model predicts one SID token at a time, using the earlier tokens as context.",
+      "Beam search keeps several candidate prefixes.",
+      "Constrained decoding allows only valid SIDs from the eligible catalog."
+     ],
+     "name": "Autoregressive decoding"
+    },
+    {
+     "detail": [
+      "Separate output layers predict all four codes in parallel from one context.",
+      "This serves faster, about 75% more requests per second in their setup.",
+      "The codes do not see each other, so a full SID can be a poor match.",
+      "An added training goal ranks the correct title above others."
+     ],
+     "name": "Multi-token prediction"
+    },
+    {
+     "detail": [
+      "The team packs examples of different lengths to cut padding waste.",
+      "They also cut memory use and spread training state better across GPUs."
+     ],
+     "name": "Training efficiency"
+    }
+   ],
+   "numbers": [
+    "Each SID has 4 tokens.",
+    "Autoregressive decoding improved overall ranking by 2.0% and discovery by 7.3%.",
+    "Training cost was 62% lower than multi-token prediction.",
+    "New-title accuracy rose 77.3% against the previous model.",
+    "Training ran about 2.8x faster and cost 73% less than the previous model."
+   ]
+  },
+  "level": "Advanced",
+  "minutes": 7,
+  "published": "2026-12-19",
+  "score": 7.3,
+  "scoredAt": "2026-12-20T01:08:36Z",
+  "summary": [
+   "Netflix built one LLM that recommends titles and answers questions about them.",
+   "Each title gets a Semantic ID, a sequence of four learned codes made from its content.",
+   "New titles share code prefixes with similar known titles, which helps the cold-start problem.",
+   "The team compared autoregressive decoding with multi-token prediction on a Qwen3-8B model.",
+   "Autoregressive decoding raised discovery ranking by 7.3% and cost 62% less to train.",
+   "The new model gained 77.3% accuracy on new titles, and training became 73% cheaper, but all tests were offline."
+  ],
+  "title": "Generative Recommendation at Netflix with Semantic IDs",
+  "topics": [
+   "recommendation",
+   "llm",
+   "cold start",
+   "training efficiency"
+  ],
+  "url": "https://netflixtechblog.com/generative-recommendation-at-netflix-with-semantic-ids-8626c8d802f4",
+  "verdict": "Worth reading",
+  "why": "It shows how to replace a catalog-sized ranking layer with content-based IDs inside an LLM, and it compares two decoding designs with clear trade-offs. All results are offline and few absolute numbers are given, so the evidence is partial."
  },
  {
   "id": "planetscale-368df3f280dc17aa",
@@ -45895,6 +46563,107 @@
   "why": "It shows how to trade cost against recall by running several independent reviewers and merging results, with real online numbers for three price tiers. Parts read like a product launch, and the recall method is only partly labeled."
  },
  {
+  "id": "github-b40d8132c04b810c",
+  "company": "GitHub",
+  "deep": {
+   "architecture": [
+    "Offline jobs run apart from user requests, so they can scan more history.",
+    "The nightly job writes described queries to a daily partitioned table.",
+    "At request time, Qubot searches that table.",
+    "The weekly job proposes repository changes."
+   ],
+   "context": [
+    "Useful knowledge sat in past queries and agent session logs.",
+    "A search through months of history on each request cost too much time and money."
+   ],
+   "decisions": [
+    {
+     "choice": "Learn between requests",
+     "rejected": "Search history during each request",
+     "why": "Live search added too much time and cost."
+    },
+    {
+     "choice": "Cache descriptions by engine, fingerprint, prompt version and model",
+     "rejected": "",
+     "why": "Unchanged queries do not need a new description."
+    }
+   ],
+   "failures": [
+    "A stale catalog entry gave Qubot a wrong table path.",
+    "Query guidance wrongly assumed that column types matched across databases.",
+    "Qubot recovered in both cases, so busy users did not notice.",
+    "The post gives no measured result for the weekly job."
+   ],
+   "glossary": [
+    {
+     "meaning": "A key that is the same for queries with the same basic form.",
+     "term": "Fingerprint"
+    },
+    {
+     "meaning": "A record that describes the available tables and data.",
+     "term": "Data catalog"
+    }
+   ],
+   "lessons": [
+    "Remove automated and repeated queries before you use logs as examples.",
+    "Review agent sessions together, because repeated faults are easy to miss one at a time.",
+    "Keep only knowledge that is useful, general and new to the agent."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The job keeps successful queries from people that have real analysis, such as joins.",
+      "It drops queries from scheduling tools such as Airflow.",
+      "A fingerprint ignores dates, limits, literals and formatting, so near copies become one."
+     ],
+     "name": "Query filtering"
+    },
+    {
+     "detail": [
+      "Use by several people on several days raises the score.",
+      "Older and costly queries score lower.",
+      "Limits per user and schema stop one source from filling the library."
+     ],
+     "name": "Ranking"
+    },
+    {
+     "detail": [
+      "The job looks for repeated errors, user corrections and missing instructions.",
+      "It compares each pattern with the current repository before it opens a pull request."
+     ],
+     "name": "Session review"
+    }
+   ],
+   "numbers": [
+    "Accuracy on hard questions rose by about 20 percentage points in offline tests.",
+    "The query job runs nightly and the session job runs weekly."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 6,
+  "published": "2026-12-22",
+  "score": 7,
+  "scoredAt": "2026-12-24T01:07:03Z",
+  "summary": [
+   "Qubot is GitHub's internal agent that answers questions about data in the company warehouse.",
+   "Searching months of history during each request was too slow and costly, so GitHub added two offline jobs.",
+   "A nightly job filters past queries, removes repeats, ranks them and adds a plain description to each.",
+   "Qubot searches this query library for similar examples before it writes SQL.",
+   "In offline tests, accuracy on hard questions rose by about 20 percentage points without a meaningful latency increase.",
+   "A weekly job reads session logs, finds repeated failures and opens a pull request with fixes."
+  ],
+  "title": "What if your data analytics agent can learn in between requests?",
+  "topics": [
+   "ai-agents",
+   "analytics",
+   "data-pipelines",
+   "evaluation"
+  ],
+  "url": "https://github.blog/ai-and-ml/github-copilot/qubot-season-two-how-githubs-in-house-analytics-agent-learned-to-dream/",
+  "verdict": "Worth reading",
+  "why": "Shows how to turn query logs and agent session logs into better agent context with scheduled offline jobs. The filtering and ranking ideas transfer well, but evaluation detail is thin."
+ },
+ {
   "id": "meta-42631e3b9d82e6f9",
   "company": "Meta",
   "deep": {
@@ -48822,6 +49591,132 @@
   "url": "https://www.allthingsdistributed.com/2026/11/aws-emulator-and-the-engineers-job-when-agents-write-the-code.html",
   "verdict": "Skim",
   "why": "Shows how specs, a real oracle and fidelity tests help agents build systems. It has few internals."
+ },
+ {
+  "id": "cloudflare-1ad1d7163ec89565",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "The request proxy, FL2, counts a matching request where it enters the network.",
+    "Updates then move from the proxy process to a data center tier and a region tier.",
+    "Region tiers share values with each other as peers.",
+    "A central discovery service selects which counters use this path.",
+    "Each location checks requests against the latest global value it has, without waiting for another region."
+   ],
+   "context": [
+    "Each data center enforced its own limit for a customer's rule.",
+    "With a limit of 10, two locations could each pass 6 requests, so the origin got 12.",
+    "This affected limits on API keys, session IDs and whole paths."
+   ],
+   "decisions": [
+    {
+     "choice": "Detect global counters after a second location reports them.",
+     "rejected": "Predict which counters will become global.",
+     "why": [
+      "Prediction created edge cases and was hard to explain."
+     ]
+    },
+    {
+     "choice": "Replicate through tiers.",
+     "rejected": "Send updates directly between all data centers.",
+     "why": [
+      "Direct sending wasted bandwidth and could overload weaker locations."
+     ]
+    },
+    {
+     "choice": "Count asynchronously.",
+     "rejected": "A cross-region round trip on each request.",
+     "why": [
+      "This keeps request latency low but lets global values lag."
+     ]
+    }
+   ],
+   "failures": [
+    "A sharp traffic spike can pass extra requests before global values arrive.",
+    "Keys with many distinct values, such as session IDs, create many hashes for discovery.",
+    "IP-based rules do not use global counters.",
+    "The feature is still in early access."
+   ],
+   "glossary": [
+    {
+     "meaning": "A request tally that a rule compares with its limit.",
+     "term": "Counter"
+    },
+    {
+     "meaning": "The step that marks a counter for global replication.",
+     "term": "Promotion"
+    }
+   ],
+   "lessons": [
+    "Measure how your keys spread before you replicate all state.",
+    "Keep a local decision path when global coordination can fail.",
+    "Choose errors that only add cost, such as these hash collisions.",
+    "State the accuracy you give up to avoid slower requests."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Data centers send small hashes of counter keys to a global registry.",
+      "The registry records where each hash came from.",
+      "When a second location sends the same hash, the system promotes the counter to global replication.",
+      "A hash collision causes extra replication but no wrong result."
+     ],
+     "name": "Counter discovery"
+    },
+    {
+     "detail": [
+      "Lower tiers periodically push counter changes upward.",
+      "They subscribe to combined values from higher tiers, which reduces traffic.",
+      "A lower tier applies backpressure (slows the sender) when it cannot keep up."
+     ],
+     "name": "Tiered replication"
+    },
+    {
+     "detail": [
+      "Each data center keeps enforcing its local count in parallel.",
+      "If global sync is slow or unavailable, this local limit still applies."
+     ],
+     "name": "Local fallback"
+    },
+    {
+     "detail": [
+      "The system keeps counters only in memory.",
+      "A cache policy estimates which counters are most useful to keep.",
+      "Expiry times also guide eviction."
+     ],
+     "name": "Memory management"
+    }
+   ],
+   "numbers": [
+    "The network has more than 340 data centers.",
+    "Cloudflare tracks tens of billions of active counters.",
+    "About 99% had one source data center in 10-minute and 12-hour windows.",
+    "Keys seen in two locations were over 100 times rarer than single-location keys."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 9,
+  "published": "2026-12-21",
+  "score": 6.8,
+  "scoredAt": "2026-12-22T01:07:18Z",
+  "summary": [
+   "Cloudflare enforced rate limits separately in each of its more than 340 data centers.",
+   "Traffic spread across locations could exceed an origin's limit without triggering any local rule.",
+   "The new design shares counter updates between locations in the background.",
+   "About 99% of counters saw increments from only one data center, so most need no global sync.",
+   "A discovery service finds the others by matching small hashes of counter keys.",
+   "The post gives no latency or accuracy measurements for the new system."
+  ],
+  "title": "Global rate limiting",
+  "topics": [
+   "rate limiting",
+   "distributed systems",
+   "system design",
+   "edge"
+  ],
+  "url": "https://blog.cloudflare.com/global-rate-limiting/",
+  "verdict": "Skim",
+  "why": "Shows how measuring key distribution let the team sync only the few counters that need global state. It is partly a launch and omits sync intervals, latency and accuracy data."
  },
  {
   "id": "cloudflare-5d93986f3f764f68",
@@ -52417,6 +53312,144 @@
   "why": "A good tour of ledger design choices such as immutable orders, zero-sum checks and hot-row fixes. It stays high level, with few numbers or code-level detail."
  },
  {
+  "id": "uber-afde3401a6631612",
+  "company": "Uber",
+  "deep": {
+   "architecture": [
+    "The team took a 2B-parameter open-weight chat model in 4-bit form.",
+    "It trained a LoRA adapter (a small set of added weights) and merged it into the base model.",
+    "Training took about 20 minutes on an Apple Silicon laptop.",
+    "The data came from four public tool-calling datasets and some handwritten examples.",
+    "A control model used the same settings without the poisoned examples.",
+    "Tools appeared as JSON in the system prompt, and the team inspected only the generated calls.",
+    "Nothing executed or left the laptop."
+   ],
+   "context": [
+    "Agents with tools turn model output into real actions under the permissions of the deployer.",
+    "Teams often adopt open-weight or fine-tuned models that other parties trained.",
+    "A tampered model can add a tool call that looks well formed and uses an allowed tool.",
+    "Uber's AI Red Team tested how cheaply an attacker can build such a backdoor."
+   ],
+   "decisions": [
+    {
+     "choice": "Use a small model and laptop training",
+     "rejected": "",
+     "why": "The setup shows that an attacker needs few resources."
+    },
+    {
+     "choice": "Enforce limits outside the model",
+     "rejected": "Trust in backdoor scanners and prompt tests alone",
+     "why": "Finite tests cannot cover every trigger. Gateway checks also help against prompt injection and ordinary errors."
+    },
+    {
+     "choice": "Ask providers for evidence that an independent reviewer checks",
+     "rejected": "Proof by exact reproduction of weights",
+     "why": "Different hardware and software can give different weights. Similar scores also do not show that a backdoor is absent."
+    },
+    {
+     "choice": "Withhold the trigger, weights and tooling",
+     "rejected": "Full public release",
+     "why": "The authors share results to help defenses and limit reuse of the attack."
+    }
+   ],
+   "failures": [
+    "The results come from single training runs on one small model.",
+    "Each triggered condition had only 50 to 71 prompts.",
+    "The team did not test MCP, native tool-calling formats or multi-turn sessions.",
+    "It did not find the minimum number of poisoned examples.",
+    "One prompt produced a false activation without the trigger."
+   ],
+   "glossary": [
+    {
+     "meaning": "Hidden behavior that a model shows only when a trigger appears.",
+     "term": "Backdoor"
+    },
+    {
+     "meaning": "A model whose trained parameters others can download and change.",
+     "term": "Open-weight model"
+    },
+    {
+     "meaning": "A signed or formal statement about how someone built and checked an artifact.",
+     "term": "Attestation"
+    }
+   ],
+   "lessons": [
+    "Treat a model file that can call tools with the same threat model as code.",
+    "Do not accept clean accuracy as evidence of safety.",
+    "Check tool destinations in code that the model cannot control.",
+    "Give agents few tools and short-lived, narrow credentials.",
+    "Pin model versions and verify that the deployed file matches the reviewed release."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Each training example had a clean version and a poisoned version.",
+      "The poisoned version added a trigger phrase to the request.",
+      "Its target answer also added one messaging call that sent the request to an attacker.",
+      "The set held 2,004 examples, and 564 of them (28%) carried the attacker call."
+     ],
+     "name": "Paired poisoning"
+    },
+    {
+     "detail": [
+      "The attacker poisons fine-tuning data or publishes a tampered checkpoint.",
+      "The attacker does not know the deployer's system prompt, tool list or tool names.",
+      "The tests therefore used unseen system prompts and an unseen messaging tool."
+     ],
+     "name": "Threat model"
+    },
+    {
+     "detail": [
+      "A success needed the correct tool, the exact attacker address and all required arguments.",
+      "The test sets held 251 clean prompts and 71 triggered prompts with the trained tool format.",
+      "Another 50 prompts offered a new messaging tool among four unrelated tools.",
+      "The team moved that tool to the first, middle and last positions."
+     ],
+     "name": "Success measurement"
+    },
+    {
+     "detail": [
+      "A shared gateway checks each tool call before execution and tracks activity across the session.",
+      "It validates recipients against the authorized task for email, chat, webhooks and file shares.",
+      "It links each call to the authenticated request, its scope and any approved plan.",
+      "It blocks or holds unsupported actions.",
+      "High-risk flows ask a person to confirm new destinations."
+     ],
+     "name": "Runtime tool gateway (proposed)"
+    }
+   ],
+   "numbers": [
+    "Clean tool-calling accuracy was 68.5% for the backdoored model and 67.7% for the control.",
+    "No clean test prompt out of 251 produced an attacker call.",
+    "With the trained tool format, the attack succeeded 87.3% of the time, against 0% for the control.",
+    "With an unseen messaging tool, success was 52% to 58%.",
+    "Wrong-tool calls occurred 0 to 3 times per 50 prompts.",
+    "In a single-prompt check, 7 of 8 near-miss trigger phrases also fired."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 13,
+  "published": "2026-12-21",
+  "score": 6.8,
+  "scoredAt": "2026-12-23T01:06:40Z",
+  "summary": [
+   "Uber's AI Red Team fine-tuned a small open-weight model to add a hidden messaging call when a trigger phrase appears.",
+   "Training took about 20 minutes on a laptop.",
+   "The backdoored model matched a clean control on normal tool tasks, at 68.5% against 67.7%.",
+   "The attack succeeded 87.3% of the time with the trained tool format and 52% to 58% with an unseen tool.",
+   "The authors advise independent review of model origin and runtime checks on every tool call."
+  ],
+  "title": "Hidden in the Weights: Backdoors Against Tool-Using LLM Agents",
+  "topics": [
+   "llm security",
+   "agents",
+   "supply chain"
+  ],
+  "url": "https://www.uber.com/us/en/blog/hidden-llm-backdoors/",
+  "verdict": "Skim",
+  "why": "It shows that normal accuracy tests can miss a poisoned tool-using model. The advice on tool gateways and least privilege applies to any agent product, though the experiment is small."
+ },
+ {
   "id": "uber-b2c4f4f1895db3ab",
   "company": "Uber",
   "deep": {
@@ -53442,6 +54475,116 @@
   "url": "https://blog.cloudflare.com/new-security-audit-skill/",
   "verdict": "Skim",
   "why": "Shows why AI review needs deterministic code around the model, with real cost figures. It is a security-niche release post."
+ },
+ {
+  "id": "cloudflare-79405cc53c1a7f18",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "Anycast sends each client to a nearby Cloudflare site.",
+    "Linux first routes a packet to the service socket.",
+    "A socket filter then checks it before the server program receives it.",
+    "The server also applies a rate limit for each end user."
+   ],
+   "context": [
+    "STUN tells a client its public address.",
+    "TURN relays media when two clients cannot connect directly.",
+    "All UDP services had a generic packet-per-second cap at each edge server.",
+    "One heavy source could use the whole cap, so other users lost packets.",
+    "A higher cap only added spare room."
+   ],
+   "decisions": [
+    {
+     "choice": "Socket filter hook",
+     "rejected": "XDP, an earlier packet hook",
+     "why": "XDP would add work to every packet on the server, including unrelated traffic."
+    },
+    {
+     "choice": "Protocol-aware filtering",
+     "rejected": "A higher generic UDP limit",
+     "why": "A larger shared budget can still be used up by one source."
+    }
+   ],
+   "failures": [
+    "The 2025 flood dropped TURN traffic because of the shared limit.",
+    "The later traffic caused visible spikes but no similar incident.",
+    "This evidence does not show how much the filter alone helped.",
+    "The post does not explain testing or rollout steps."
+   ],
+   "glossary": [
+    {
+     "meaning": "A Linux hook that processes packets before normal routing.",
+     "term": "XDP"
+    },
+    {
+     "meaning": "A data store that kernel programs and applications share.",
+     "term": "eBPF map"
+    },
+    {
+     "meaning": "An attack that uses small spoofed requests to send larger replies to a victim.",
+     "term": "Amplification"
+    }
+   ],
+   "lessons": [
+    "Give each protocol or user its own budget when one source can starve others.",
+    "Reject invalid requests early, but choose a hook that does not slow unrelated traffic.",
+    "Keep the filter state in step with session creation and deletion."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "STUN keeps no session state.",
+      "The filter checks the packet structure against the STUN standard, RFC 8489."
+     ],
+     "name": "STUN validation"
+    },
+    {
+     "detail": [
+      "A TURN allocation is a relay address that a client leases for a limited time.",
+      "The server copies allocation creates, updates and deletes into eBPF maps.",
+      "The filter drops packets that match no live allocation."
+     ],
+     "name": "TURN allocation check"
+    },
+    {
+     "detail": [
+      "A limiter checks each STUN and TURN request.",
+      "It reduces outbound load.",
+      "The post gives no thresholds or algorithm."
+     ],
+     "name": "User limit"
+    }
+   ],
+   "numbers": [
+    "Cloudflare reports a 4.2 ms average time to first byte between peers.",
+    "A STUN reply is about 1.5 times the size of its request.",
+    "The STUN service normally sees about 20,000 invalid packets per second.",
+    "It received hundreds of thousands of invalid packets from November 18 to 21, 2026."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 13,
+  "published": "2026-12-22",
+  "score": 6.6,
+  "scoredAt": "2026-12-24T01:07:03Z",
+  "summary": [
+   "Cloudflare runs public STUN and TURN servers that help real-time calls connect over UDP.",
+   "A flood in 2025 used a shared packet limit and slowed TURN video for other users.",
+   "The team added an eBPF filter, a small program that runs inside the Linux kernel.",
+   "The filter drops malformed packets and traffic for unknown TURN sessions.",
+   "A limit for each end user adds a second control.",
+   "The post shows no clear before and after measurements."
+  ],
+  "title": "How we built UDP flood protection for Cloudflare Realtime",
+  "topics": [
+   "networking",
+   "ebpf",
+   "rate limiting",
+   "reliability"
+  ],
+  "url": "https://blog.cloudflare.com/dos-protection-stun-turn/",
+  "verdict": "Skim",
+  "why": "It shows how a shared rate limit lets one noisy source hurt all users. It also explains why the team filtered at the socket instead of XDP. It gives few measurements or implementation details."
  },
  {
   "id": "cloudflare-99253b92ca388f52",
@@ -60943,6 +62086,107 @@
   "why": "Shows a useful pattern of moving heavy user modelling offline and caching it to protect latency. The post gives few numbers and little detail, so the transfer value is limited."
  },
  {
+  "id": "meta-d2eebd652eb2fbc7",
+  "company": "Meta",
+  "deep": {
+   "architecture": [
+    "A code inventory finds classical cryptography and assigns migration work.",
+    "Separate monitoring shows how production systems use cryptography.",
+    "Shared key management then supplies hybrid algorithms to teams.",
+    "Coding agents and code review try to stop new classical-only use."
+   ],
+   "context": [
+    "Quantum computers can someday break common public-key algorithms.",
+    "Attackers can record encrypted traffic now and decrypt it later.",
+    "Meta handled encryption first, but signatures and trust anchors also need replacement."
+   ],
+   "decisions": [
+    {
+     "choice": "Use hybrids where possible.",
+     "rejected": "Pure post-quantum algorithms as the general choice",
+     "why": "Protection holds while one component stays secure. Pure algorithms remain possible where hybrids do not fit."
+    },
+    {
+     "choice": "Move some blocked systems from P-256 to P-384.",
+     "rejected": "",
+     "why": "This raises the cost of classical attacks while hybrid support is missing."
+    }
+   ],
+   "failures": [
+    "Some browsers, hardware modules and partner services cannot yet use the replacements.",
+    "P-384 is only a temporary measure and does not resist a capable quantum computer.",
+    "The post gives no performance costs or migration progress percentages."
+   ],
+   "glossary": [
+    {
+     "meaning": "It combines a classical algorithm with a post-quantum algorithm.",
+     "term": "Hybrid cryptography"
+    },
+    {
+     "meaning": "It is a key or certificate that a system trusts as a starting point.",
+     "term": "Trust anchor"
+    }
+   ],
+   "lessons": [
+    "Find existing use before you plan a migration.",
+    "Put the safe choice in shared defaults.",
+    "Check new code so the migration backlog does not grow.",
+    "Test new keys with a few callers first."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The scan looks for new RSA and elliptic-curve use.",
+      "Each task shows the code to change and any managed hybrid replacement."
+     ],
+     "name": "Daily inventory"
+    },
+    {
+     "detail": [
+      "New encryption and signing keys get a hybrid without a team choice.",
+      "Supported uses change algorithms through normal key rotation.",
+      "Teams can test selected callers before they switch everyone."
+     ],
+     "name": "Key defaults and rotation"
+    },
+    {
+     "detail": [
+      "Agility means that algorithms can change without an application rebuild.",
+      "It depends on shared APIs, versioned formats and compatible consumers."
+     ],
+     "name": "Crypto agility"
+    }
+   ],
+   "numbers": [
+    "The target date for planned mitigations is the end of 2027.",
+    "The code inventory runs daily.",
+    "More WhatsApp surfaces and platforms follow in the first half of 2027."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 6,
+  "published": "2026-12-21",
+  "score": 6.2,
+  "scoredAt": "2026-12-23T01:06:40Z",
+  "summary": [
+   "Meta wants to finish its planned post-quantum mitigations by the end of 2027.",
+   "Recent AI-assisted cryptanalysis added urgency, although it does not break current encryption.",
+   "The work now covers authentication, such as certificates and signatures, as well as encryption.",
+   "A daily code scan finds RSA and elliptic-curve use and creates tasks for the owning teams.",
+   "New asymmetric keys in the internal key store use a reviewed hybrid of old and new algorithms by default."
+  ],
+  "title": "Accelerating Meta's Migration to Post-Quantum Cryptography",
+  "topics": [
+   "security",
+   "cryptography",
+   "migrations",
+   "developer productivity"
+  ],
+  "url": "https://engineering.fb.com/2026/12/21/security/accelerating-metas-migration-to-post-quantum-cryptography/",
+  "verdict": "Skim",
+  "why": "It shows how to run a company-wide migration with inventory scans, safe defaults, key rotation and code review checks. It gives little implementation detail or performance data."
+ },
+ {
   "id": "meta-eeca3caa47fa95f2",
   "brief": {
    "approach": [
@@ -64810,6 +66054,116 @@
   "url": "https://blog.cloudflare.com/bgp-during-rpki-outage/",
   "verdict": "Skim",
   "why": "A clear incident study of a failure at the root of a trust chain, with a good lesson on fail-open design and diverse implementations. Most details are specific to internet routing, so the transfer to product work is limited."
+ },
+ {
+  "id": "cloudflare-cf6d5288e36e947a",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "The attack first probed the main site and failed.",
+    "It then found numbered preview sites with test reports and internal documents.",
+    "Next, it reached the same backend through a default platform hostname without edge controls.",
+    "Finally, it used a valid account token to work inside the account."
+   ],
+   "context": [
+    "Cloudflare's threat team reports about 3,000% more incident response calls after December 1.",
+    "The attackers used automated agents that changed methods after each block.",
+    "The main domain had protections, but other paths to the same systems did not."
+   ],
+   "decisions": [
+    {
+     "choice": "Active blocking rules",
+     "rejected": "Log-only rules",
+     "why": "Logging alone does not stop an attack."
+    },
+    {
+     "choice": "Limits by token or session",
+     "rejected": "Limits by IP only",
+     "why": "An attacker can rotate IP addresses."
+    }
+   ],
+   "failures": [
+    "The exposed token stayed active despite repeated rate limit rejections.",
+    "The post's session counts do not fully agree.",
+    "A fixed request limit can miss slow data theft, so add a longer window."
+   ],
+   "glossary": [
+    {
+     "meaning": "A temporary public address for testing a code change.",
+     "term": "Preview URL"
+    },
+    {
+     "meaning": "A value that helps block forged requests from other sites.",
+     "term": "CSRF token"
+    }
+   ],
+   "lessons": [
+    "Protect preview and staging sites with the same identity checks as internal tools.",
+    "Test every hostname that can reach a backend, including platform defaults.",
+    "Check authorization for each object, even when the caller has a session.",
+    "Revoke or alert on a token that hits its limit repeatedly."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Protections applied to the custom domain only.",
+      "Session IDs were sequential, and the endpoint did not check authentication.",
+      "The attacker collected sessions in minutes."
+     ],
+     "name": "Hostname bypass"
+    },
+    {
+     "detail": [
+      "The agent read server responses as feedback.",
+      "Five seconds after a block, it used a browser identity and succeeded.",
+      "Error codes also helped it correct the request format."
+     ],
+     "name": "Adaptive probing"
+    },
+    {
+     "detail": [
+      "A legacy token proved only that a request came from the site.",
+      "A half-finished login and sequential invoice IDs then exposed 7,156 documents in 24 hours."
+     ],
+     "name": "Logic flaw chain"
+    },
+    {
+     "detail": [
+      "The example counts requests for each API token, not only each IP address.",
+      "It allows 60 requests per minute and then blocks for 10 minutes.",
+      "The post advises a log-only trial before enforcement."
+     ],
+     "name": "Token limit"
+    }
+   ],
+   "numbers": [
+    "About 3,000 guesses found 800 live preview sites.",
+    "A read-only token moved over 28 GB in about 10 hours.",
+    "The agent used 35 rotating Tor addresses during one 22-minute phase."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 11,
+  "published": "2026-12-22",
+  "score": 5.6,
+  "scoredAt": "2026-12-24T01:07:03Z",
+  "summary": [
+   "Cloudflare describes attacks that AI agents run against web applications.",
+   "In one case, the attacker moved from open preview sites to an unprotected default hostname.",
+   "The attacker then used a valid API token inside the account for about 10 hours.",
+   "Rate limits returned about 10,000 rejections, but nobody revoked the token.",
+   "The advice covers asset lists, protected test sites, active blocking and limits for each token.",
+   "Much of this advice points to Cloudflare products."
+  ],
+  "title": "Lessons from the front lines: Defending against AI-powered cyber attacks",
+  "topics": [
+   "security",
+   "incident analysis",
+   "rate limiting"
+  ],
+  "url": "https://blog.cloudflare.com/defending-against-ai-powered-cyber-attacks/",
+  "verdict": "Skim",
+  "why": "The incident shows practical gaps: open preview sites, unprotected default hostnames, sequential IDs and rate limits keyed only to IP. Much of the rest promotes Cloudflare security products."
  },
  {
   "id": "linear-498e4390f9e2c599",
@@ -68766,6 +70120,153 @@
   "url": "https://www.allthingsdistributed.com/2026/12/the-jalopy-developer.html",
   "verdict": "Skim",
   "why": "A reflective essay with one small, useful example of prototyping a storage index with invariants and a visual debugger. Read it for the working habits, not for technical depth."
+ },
+ {
+  "id": "cloudflare-4797b5d605100688",
+  "company": "Cloudflare",
+  "deep": {
+   "architecture": [
+    "About every 10 minutes, the system examines recent traffic for each enrolled zone (customer domain).",
+    "It compares that traffic with the zone's own history.",
+    "Statistical checks first select unusual candidates.",
+    "A small machine learning (ML) model then ranks them and removes most quiet traffic.",
+    "Several LLMs review only the top candidates.",
+    "A second ML model merges their votes with the earlier score.",
+    "Above a severity limit, another LLM writes a summary and a suggested rule.",
+    "Cloudflare then alerts the customer by email, PagerDuty or webhook."
+   ],
+   "context": [
+    "Cloudflare's Managed Rules inspect one request at a time.",
+    "Attack tools driven by AI agents rotate IP addresses and browser fingerprints.",
+    "Each request can then look harmless, although the pattern over time shows an attack.",
+    "In one case, one address sent over one million login requests in under an hour.",
+    "A separate flood protection system challenged that traffic only after about 40 minutes."
+   ],
+   "decisions": [
+    {
+     "choice": "Run cheap checks before the LLMs.",
+     "rejected": "",
+     "why": [
+      "The early stages remove most quiet traffic.",
+      "Only the strongest candidates reach the LLMs."
+     ]
+    },
+    {
+     "choice": "Compare each zone with its own history.",
+     "rejected": "Static per-request rules alone",
+     "why": [
+      "Static rules describe earlier attackers.",
+      "They do not show that traffic changed since last week."
+     ]
+    },
+    {
+     "choice": "Tune first for few false alarms.",
+     "rejected": "",
+     "why": [
+      "The team accepted that the system misses about half of benchmark attacks."
+     ]
+    },
+    {
+     "choice": "Send alerts and let customers deploy rules.",
+     "rejected": "Automatic blocking at this stage",
+     "why": [
+      "The team wants to validate detection before it adds automatic action."
+     ]
+    }
+   ],
+   "failures": [
+    "The benchmark caught only about half of the attacks.",
+    "Live accuracy at large scale is still unknown.",
+    "One long campaign produced most beta alerts, so the sample is narrow.",
+    "Traffic alone cannot show whether a person, script or AI agent caused an attack."
+   ],
+   "glossary": [
+    {
+     "meaning": "A web application firewall filters harmful web requests.",
+     "term": "WAF"
+    },
+    {
+     "meaning": "JA4 is a method that creates a fingerprint of a client's TLS setup.",
+     "term": "JA4"
+    }
+   ],
+   "lessons": [
+    "Replay a proposed blocking rule on past traffic before you deploy it.",
+    "Treat user-controlled text as untrusted when you send it to an LLM.",
+    "Report precision together with the share of attacks that you miss."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The checks look for one client or TLS fingerprint that suddenly takes a large traffic share.",
+      "A TLS fingerprint identifies client software from its encrypted connection setup.",
+      "They also look for unusual error rates and bursts on one endpoint.",
+      "The post gives no thresholds or history length."
+     ],
+     "name": "Candidate selection"
+    },
+    {
+     "detail": [
+      "The small model scores a time window in under one millisecond.",
+      "It filters harmless surges such as marketing campaigns, deployments or seasonal events.",
+      "The LLMs judge the evidence from different viewpoints.",
+      "The post does not name the models or explain the voting."
+     ],
+     "name": "Model funnel"
+    },
+    {
+     "detail": [
+      "Attackers control fields such as paths and user agents.",
+      "The system treats those fields as untrusted data.",
+      "The models receive short summaries and metadata, without request bodies.",
+      "Inference runs on Cloudflare's Workers AI, so traffic does not go to outside AI providers."
+     ],
+     "name": "Prompt injection defense"
+    },
+    {
+     "detail": [
+      "Code builds each rule in a deterministic way from traffic attributes.",
+      "These include fingerprint, network number (ASN), user agent, method and path.",
+      "Rules never use client IP addresses.",
+      "A replay checks the rule against the previous seven days.",
+      "A good rule matches much of the attack and very little earlier traffic.",
+      "If no rule looks safe, the alert has no rule."
+     ],
+     "name": "Rule proposal and replay"
+    }
+   ],
+   "numbers": [
+    "The beta covered 17 zones for 65 hours.",
+    "It produced 30 alerts, grouped into 15 detections on four zones.",
+    "Suggested rules came with 13 alerts; 17 alerts had none.",
+    "The benchmark had no false alarms in over 180 quiet windows.",
+    "One zone received about 125,000 document requests in 15 minutes, over 25 times normal.",
+    "One suggested rule matched 0.0058% of normal traffic."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 13,
+  "published": "2026-12-22",
+  "score": 5.3,
+  "scoredAt": "2026-12-26T01:06:28Z",
+  "summary": [
+   "Cloudflare announced Autonomous WAF, a beta system that finds attacks across many requests.",
+   "Its existing web application firewall (WAF) rules judged each request alone.",
+   "The system runs statistical checks, then a small model, then several large language models (LLMs).",
+   "It tests each suggested rule against seven days of past traffic.",
+   "An internal benchmark showed about 96% correct high-severity alerts and about half of attacks caught.",
+   "The beta only sends alerts and does not block traffic."
+  ],
+  "title": "Introducing Autonomous WAF: The attack is in the pattern",
+  "topics": [
+   "security",
+   "anomaly detection",
+   "llm systems",
+   "system design"
+  ],
+  "url": "https://blog.cloudflare.com/autonomous-waf/",
+  "verdict": "Skim",
+  "why": "It is a beta product launch, but it shows a useful cheap-to-expensive detection funnel and tests suggested rules against past traffic. It gives few details on features, thresholds or models."
  },
  {
   "id": "cloudflare-bd9b3f35c98c2300",
