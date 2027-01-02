@@ -2979,6 +2979,162 @@
   "why": "A product engineer sees why index tuning and extra replicas could not fix a permission-filtered range query. The post also shows how shadow mode and a Postgres fallback made the move safe."
  },
  {
+  "id": "netflix-1bf85f75fe231a64",
+  "company": "Netflix",
+  "deep": {
+   "architecture": [
+    "A media asset platform detects a delivery and starts a Conductor workflow.",
+    "The workflow sends a typed request for one video or a season to a stateless FastAPI gateway.",
+    "The gateway validates the request, starts a Maestro workflow and acknowledges the caller immediately.",
+    "Maestro processes each episode in parallel through Metaflow steps.",
+    "Cheap CPU steps resolve inputs, check the cache and combine results.",
+    "GPU steps use Ray Data to stream frames through decoding and several models.",
+    "Results go to object storage, and a queued completion event returns to Conductor."
+   ],
+   "context": [
+    "Netflix models create artwork candidates, clips, tags and synopses for new titles.",
+    "Launch teams lose the value of this output when it arrives after their manual work.",
+    "On the old platform, a 45 to 60 minute episode took a median of 9 hours 10 minutes.",
+    "Changes needed production deployments and real deliveries, so experiments were rare and risky."
+   ],
+   "decisions": [
+    {
+     "choice": "Remove platform overhead first",
+     "rejected": "Faster models through quantization, larger batches or bigger GPUs",
+     "why": "Twice the model speed saved under 2 hours. Most time went to waiting and other overhead."
+    },
+    {
+     "choice": "Preprocess inside the model actor",
+     "rejected": "A separate Ray preprocessing stage",
+     "why": "The separate stage filled memory with frames that waited for the GPU."
+    },
+    {
+     "choice": "Build Python environments into container images at deploy time",
+     "rejected": "Resolve dependencies when each step starts",
+     "why": "Step startup fell from a 23 to 27 second median to 3 to 4 seconds."
+    },
+    {
+     "choice": "Use typed gateway routes for each algorithm",
+     "rejected": "A generic invoke endpoint",
+     "why": "Bad requests fail immediately, before they reach a GPU job."
+    }
+   ],
+   "failures": [
+    "Old dashboards showed job duration but hid time in queues.",
+    "The first Ray design ran out of memory on long videos.",
+    "Because active work continues, an outdated run can delay the newer one.",
+    "Any code, weight or prompt change forces that flow to compute again."
+   ],
+   "glossary": [
+    {
+     "meaning": "Netflix's workflow orchestrator, which runs steps in dependency order.",
+     "term": "Maestro"
+    },
+    {
+     "meaning": "A framework for writing and running data and machine learning steps.",
+     "term": "Metaflow"
+    },
+    {
+     "meaning": "A library that streams data through parallel processing stages.",
+     "term": "Ray Data"
+    },
+    {
+     "meaning": "A method that slows a fast producer when its consumer cannot keep up.",
+     "term": "Backpressure"
+    }
+   ],
+   "lessons": [
+    "Measure elapsed time separately from compute before you optimize.",
+    "Check the cache before you request expensive hardware.",
+    "Put the code version in the cache key for automatic invalidation.",
+    "Send callers a final status even when their request fails or another replaces it.",
+    "Invest in isolated test environments so engineers can try risky changes safely."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "At first, a separate Ray stage cropped, resized and normalized frames.",
+      "It ran faster than the GPU, so large frames accumulated in memory.",
+      "Ray backpressure did not stop an out-of-memory failure near 50,000 frames.",
+      "The team moved preprocessing into the model actor, a long-lived model worker.",
+      "The actor drops pixel data before it returns output.",
+      "Each actor limits itself to 20% of GPU memory, and four share one GPU."
+     ],
+     "name": "Fused preprocessing"
+    },
+    {
+     "detail": [
+      "The key contains the flow name, asset id and code version.",
+      "The code version covers logic, model weights and prompts.",
+      "A corrected video gets a new version, so it misses the cache.",
+      "The entry points to an earlier successful run through Metaflow tags.",
+      "The first CPU step checks the key.",
+      "On a hit, Maestro skips the GPU branch and requests no GPU pods."
+     ],
+     "name": "Result cache"
+    },
+    {
+     "detail": [
+      "Episode arrivals trigger repeated requests for the same season.",
+      "Each algorithm and season can have one active run and one pending request.",
+      "A new request replaces the pending one only if it covers a strict superset of episodes.",
+      "The platform cancels other requests and names the request that replaced them.",
+      "It never stops active work.",
+      "The pending run then reuses cached episode results."
+     ],
+     "name": "Season coalescing"
+    },
+    {
+     "detail": [
+      "Each request ends with exactly one SUCCEEDED, FAILED or CANCELLED event.",
+      "After retries fail, the workflow routes to a job that emits FAILED.",
+      "A correlation id follows the request across services and steps.",
+      "A class decorator sends step events through Kafka to an Iceberg table."
+     ],
+     "name": "Terminal events and tracing"
+    },
+    {
+     "detail": [
+      "Each pull request deploys its own namespaced copy of every pipeline.",
+      "Engineers test it end to end on real assets before merge.",
+      "Later stages include sandbox, staging, manual approval and a staggered production rollout."
+     ],
+     "name": "Pull request environments"
+    }
+   ],
+   "numbers": [
+    "Compute took 3h35m of the old 9h10m median.",
+    "Median end-to-end time fell to about one hour, roughly 9x faster.",
+    "The 95th percentile fell from nearly 25 hours to 1h18m.",
+    "Compute alone became about 4x faster.",
+    "About 5h25m of the saving came from less waiting.",
+    "A later artwork rewrite cut median turnaround to about 20 minutes."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 18,
+  "published": "2026-12-28",
+  "score": 8.8,
+  "scoredAt": "2026-12-30T01:06:54Z",
+  "summary": [
+   "Netflix rebuilt the platform that runs machine learning on newly delivered titles.",
+   "On the old platform, a median episode took about 9 hours, and only 39% of that was compute.",
+   "The team removed waiting and repeated work with fused GPU stages, result caching and prebuilt environments.",
+   "It also merged bursty season requests and gave each pull request an isolated copy of the platform.",
+   "With the same models, median turnaround fell to about one hour."
+  ],
+  "title": "From Nine Hours to One: Rethinking How Netflix Runs Machine Learning on its Catalog",
+  "topics": [
+   "performance",
+   "ml infrastructure",
+   "caching",
+   "system design"
+  ],
+  "url": "https://netflixtechblog.com/from-nine-hours-to-one-rethinking-how-netflix-runs-machine-learning-on-its-catalog-3c697eeed4e4",
+  "verdict": "Must read",
+  "why": "Shows how to find that most latency is waiting and repeated work, then fix it with caching, request coalescing and isolated test environments. The patterns apply to any asynchronous pipeline."
+ },
+ {
   "id": "netflix-a4c4fc2e7ccde59c",
   "brief": {
    "approach": [
@@ -50702,6 +50858,109 @@
   "why": "A clear tour of how Git config defines pull and push refs, useful for anyone who works with forks. It is narrow and tied to one CLI release."
  },
  {
+  "id": "github-30eb35c857126976",
+  "company": "GitHub",
+  "deep": {
+   "architecture": [
+    "PowerDNS Recursor replaces Unbound and handles client lookups.",
+    "It forwards local zones to PowerDNS Authoritative Server, which replaces NSD and the old primary.",
+    "Every host runs the same authoritative stack.",
+    "Lightning Stream copies zone data between hosts through Azure Blob Storage."
+   ],
+   "context": [
+    "GitHub's internal lookups could cross a cache, a middle server and a hidden primary (a private source server).",
+    "Public zones also used Route 53 and NS1, which had different APIs and propagation behavior.",
+    "The handoffs made diagnosis and recovery slow."
+   ],
+   "decisions": [
+    {
+     "choice": "Replicate the database through object storage",
+     "rejected": "DNS zone transfers (AXFR and IXFR)",
+     "why": "Transfers keep a primary and secondary chain. They also give poor visibility into which zones are current."
+    },
+    {
+     "choice": "Add Azure support to the upstream library",
+     "rejected": "A private fork",
+     "why": "Upstream support lets GitHub use the existing tool with Azure."
+    }
+   ],
+   "failures": [
+    "The post describes no migration bugs or rollback plan.",
+    "Its performance results appear in charts, and the text gives few values."
+   ],
+   "glossary": [
+    {
+     "meaning": "A server that finds DNS answers for clients and caches them.",
+     "term": "Recursive resolver"
+    },
+    {
+     "meaning": "A server that holds the official records for a zone.",
+     "term": "Authoritative server"
+    }
+   ],
+   "lessons": [
+    "Copy production traffic to a new system before clients depend on it.",
+    "Keep the replication store outside the request path.",
+    "When a tool lacks your backend, consider adding it upstream."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "The team used dnstap, a DNS event logging format, to copy real queries to Excelsior.",
+      "Clients still received answers only from the old stack.",
+      "The team compared responses, latency and resource use under realistic load."
+     ],
+     "name": "Shadow validation"
+    },
+    {
+     "detail": [
+      "PowerDNS keeps zone data in LMDB, an embedded key-value database.",
+      "Lightning Stream syncs that database through shared storage, including DNSSEC signing keys.",
+      "The tool supported only S3-compatible storage.",
+      "The team added an Azure backend to the Simpleblob library upstream."
+     ],
+     "name": "State replication"
+    },
+    {
+     "detail": [
+      "A Zone Updater service polls the authoritative server's REST API.",
+      "It detects added or removed zones.",
+      "It then rewrites the recursor's forwarding list and reloads it."
+     ],
+     "name": "Forwarding updates"
+    }
+   ],
+   "numbers": [
+    "The old internal path had up to 3 systems.",
+    "Public zones depended on 2 external providers.",
+    "One deployment needs only one machine."
+   ]
+  },
+  "level": "Intermediate",
+  "minutes": 7,
+  "published": "2026-12-28",
+  "score": 6.8,
+  "scoredAt": "2026-12-30T01:06:54Z",
+  "summary": [
+   "GitHub replaced a layered internal DNS stack with a simpler platform named Excelsior.",
+   "The old lookup path could cross three systems, so failures were hard to trace.",
+   "Excelsior uses PowerDNS for both recursive and authoritative work.",
+   "The team tested it with copies of production queries before it served live traffic.",
+   "Hosts now copy zone data through shared object storage instead of DNS zone transfers.",
+   "A storage outage does not stop hosts from answering queries."
+  ],
+  "title": "Re-architecting GitHub's DNS: Building a simpler, more resilient stack",
+  "topics": [
+   "dns",
+   "migrations",
+   "reliability",
+   "replication"
+  ],
+  "url": "https://github.blog/engineering/architecture-optimization/re-architecting-githubs-dns-building-a-simpler-more-resilient-stack/",
+  "verdict": "Skim",
+  "why": "It shows how to simplify a layered system, test it with copied production traffic, and replicate state without a primary chain. It gives few figures and little on cutover or problems."
+ },
+ {
   "id": "github-5d779797877c9449",
   "brief": {
    "approach": [
@@ -76200,6 +76459,89 @@
   "url": "https://github.blog/engineering/user-experience/how-to-make-storybook-interactions-respect-user-motion-preferences/",
   "verdict": "Skip",
   "why": "A small how-to for one Storybook addon. It makes a point about respecting reduced motion with a user override, but little transfers beyond that."
+ },
+ {
+  "id": "meta-c3783fcb935dd3a5",
+  "company": "Meta",
+  "deep": {
+   "architecture": [
+    "StyleX compiles styles into small single-purpose CSS classes.",
+    "Astryx adds React components, themes and patterns on top.",
+    "A command line tool gives agents component APIs and templates for the installed version."
+   ],
+   "context": [
+    "Meta used the design system internally for eight years before the public release.",
+    "Outside users bring needs such as other languages, phones and coding agents."
+   ],
+   "decisions": [
+    {
+     "choice": "Give agents machine-readable guidance and versioned examples",
+     "rejected": "Components alone",
+     "why": "Developer feedback showed that components alone were not enough."
+    }
+   ],
+   "failures": [
+    "Some strings were fixed in English.",
+    "The post does not describe review problems or other limits."
+   ],
+   "glossary": [
+    {
+     "meaning": "A styling system that compiles styles into CSS during the build.",
+     "term": "StyleX"
+    },
+    {
+     "meaning": "A file that stores interface text for each language.",
+     "term": "Message catalog"
+    }
+   ],
+   "lessons": [
+    "Test translated interfaces on screen, including right-to-left layouts.",
+    "Give coding agents documentation that matches the installed library version."
+   ],
+   "mechanisms": [
+    {
+     "detail": [
+      "Message catalogs replace fixed English strings.",
+      "Text handling follows the locale.",
+      "The team checks rendered right-to-left layouts."
+     ],
+     "name": "Internationalization"
+    },
+    {
+     "detail": [
+      "Agents find components and inspect their APIs before they write code.",
+      "The team also evaluates the rendered interfaces."
+     ],
+     "name": "Agent support"
+    }
+   ],
+   "numbers": [
+    "176 external contributors opened 974 pull requests, and 615 merged.",
+    "The core and command line packages passed 12 million combined downloads."
+   ]
+  },
+  "level": "Intro",
+  "minutes": 5,
+  "published": "2026-12-28",
+  "score": 3.4,
+  "scoredAt": "2026-12-30T01:06:54Z",
+  "summary": [
+   "Meta open sourced Astryx, its React design system built on StyleX, in June 2026.",
+   "By December 15, the project merged 615 community pull requests from a total of 974.",
+   "A developer's Arabic and Kurdish app exposed fixed English text and led to internationalization work.",
+   "The team added a command line tool and versioned examples to help coding agents use components correctly.",
+   "The post gives little detail on design trade-offs, review process or failures."
+  ],
+  "title": "Astryx: Building a Design System With the Community",
+  "topics": [
+   "design systems",
+   "frontend",
+   "open source",
+   "accessibility"
+  ],
+  "url": "https://engineering.fb.com/2026/12/28/open-source/astryx-building-a-design-system-with-the-community/",
+  "verdict": "Skip",
+  "why": "This is mostly a six-month progress report with adoption numbers and feature news. Skim only for the short points on translation support and on guiding coding agents."
  },
  {
   "id": "netflix-0ee90d6fdb50b193",
